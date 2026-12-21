@@ -12,6 +12,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../config.dart';
+import '../services/playapi_service.dart';
 import '../services/resolver_service.dart';
 import '../services/watch_history.dart';
 import '../state/app_state.dart';
@@ -54,6 +55,7 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> {
   final ResolverService _resolver = ResolverService();
+  final PlayapiService _playapi = PlayapiService();
 
   _PlayerMode _mode = _PlayerMode.loading;
   Player? _player;
@@ -249,14 +251,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
     while (_providerIndex < _providers.length) {
       final provider = _providers[_providerIndex++];
       try {
-        final source = await _resolver.resolve(
-          provider: provider.name,
-          type: _type,
-          id: widget.id,
-          season: widget.season,
-          episode: widget.episode,
-          quality: _quality,
-        );
+        final source = provider.name == PlayapiService.providerName
+            ? await _playapi.resolve(
+                type: _type,
+                id: widget.id,
+                season: widget.season,
+                episode: widget.episode,
+              )
+            : await _resolver.resolve(
+                provider: provider.name,
+                type: _type,
+                id: widget.id,
+                season: widget.season,
+                episode: widget.episode,
+                quality: _quality,
+              );
         if (!mounted) return;
         final started = await _playNative(source, provider.name, provider.label);
         if (!mounted) return;
@@ -299,7 +308,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _nativeFailed = false;
     });
     try {
-      await player.open(Media(source.playUrl));
+      await player.open(Media(
+        source.playUrl,
+        httpHeaders: source.headers,
+      ));
       if (!mounted) {
         unawaited(errorSub.cancel());
         unawaited(player.dispose());

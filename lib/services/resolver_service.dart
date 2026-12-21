@@ -35,11 +35,15 @@ class ResolvedSource {
     required this.quality,
     required this.provider,
     this.subtitles = const [],
+    this.headers = const {},
   });
 
   final String playUrl;
   final String quality;
   final String provider;
+
+  /// Extra HTTP headers the media player needs when opening [playUrl].
+  final Map<String, String> headers;
 
   /// Optional external subtitle tracks for this source (e.g. VidLink
   /// captions). Empty when the provider exposes none.

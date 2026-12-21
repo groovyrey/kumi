@@ -12,6 +12,11 @@ class AppConfig {
   /// Optional user-supplied resolver base set from Settings; when non-empty it
   /// shadows [resolverBase]. Kept in [AppState], mutated before resolve calls.
   static String resolverBaseOverride = '';
+
+  /// Browser-like user agent used for providers that reject unknown clients.
+  static const webUserAgent =
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 }
 
 /// Native direct-file sources. These resolve to a playable MP4 or proxied HLS
@@ -20,8 +25,12 @@ class AppConfig {
 class NativeSources {
   NativeSources._();
 
-  static const providerNames = ['vidlink', 'vidlove'];
-  static const providerLabels = {'vidlink': 'VidLink', 'vidlove': '111Movies'};
+  static const providerNames = ['yflix', 'vidlink', 'vidlove'];
+  static const providerLabels = {
+    'yflix': 'YFlix',
+    'vidlink': 'VidLink',
+    'vidlove': '111Movies',
+  };
 
   static List<({String name, String label})> get providers =>
       [for (final n in providerNames) (name: n, label: providerLabels[n]!)];
