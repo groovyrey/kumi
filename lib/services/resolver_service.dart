@@ -29,6 +29,14 @@ class SubtitleInfo {
 }
 
 /// A resolved native playback URL from the Kumi resolver worker.
+/// One selectable quality of a resolved source.
+class QualityOption {
+  const QualityOption({required this.label, required this.url});
+
+  final String label;
+  final String url;
+}
+
 class ResolvedSource {
   const ResolvedSource({
     required this.playUrl,
@@ -36,6 +44,7 @@ class ResolvedSource {
     required this.provider,
     this.subtitles = const [],
     this.headers = const {},
+    this.qualities = const [],
   });
 
   final String playUrl;
@@ -44,6 +53,10 @@ class ResolvedSource {
 
   /// Extra HTTP headers the media player needs when opening [playUrl].
   final Map<String, String> headers;
+
+  /// Every quality this source offers, best first. Empty when the provider
+  /// exposes only one stream.
+  final List<QualityOption> qualities;
 
   /// Optional external subtitle tracks for this source (e.g. VidLink
   /// captions). Empty when the provider exposes none.

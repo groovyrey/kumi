@@ -51,6 +51,8 @@ void main() {
     expect(source.quality, '1080p');
     expect(source.provider, 'yflix');
     expect(source.headers['referer'], 'https://yflix.in/');
+    expect(source.qualities.first.label, '1080p, hls');
+    expect(source.qualities.length, 3);
   });
 
   test('prefers a full file over a higher-quality preview playlist',

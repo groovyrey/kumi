@@ -66,6 +66,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String _fallbackNotice = '';
   bool _nativeFailed = false;
   bool _controlsVisible = true;
+  bool _framed = true;
   Timer? _hideTimer;
   double? _dragSeconds;
   bool? _seekEffectForward;
@@ -74,6 +75,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? _nativeSourceName;
   List<SubtitleInfo> _subtitles = const [];
   String? _activeSubtitleUrl;
+  List<QualityOption> _qualities = const [];
+  String _currentQuality = '';
+  Map<String, String> _sourceHeaders = const {};
 
   // Settings snapshot taken when the player opens.
   PlaybackEngine _engine = PlaybackEngine.native;
@@ -95,7 +99,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     final app = context.read<AppState>();
     _engine = app.engine;
     _hardwareDecode = app.hardwareDecode;
@@ -305,6 +309,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _nativeSourceName = name;
       _subtitles = source.subtitles;
       _activeSubtitleUrl = null;
+      _qualities = source.qualities;
+      _currentQuality =
+          source.qualities.isNotEmpty ? source.qualities.first.label : source.quality;
+      _sourceHeaders = source.headers;
       _nativeFailed = false;
     });
     try {
@@ -586,6 +594,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
   }
 
+  /// Drops the rounded frame and hides the system bars, or restores both.
+  void _toggleFullscreen() {
+    setState(() => _framed = !_framed);
+    SystemChrome.setEnabledSystemUIMode(
+      _framed ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
+    );
+  }
+
   String _fmtTime(Duration d) {
     final h = d.inHours;
     final m = d.inMinutes.remainder(60);
@@ -632,9 +648,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
               const Spacer(),
               _transport(context, player),
               const Spacer(),
+              _qualityButton(context),
               _speedButton(context, player),
               _subtitleButton(context, player),
               _audioButton(context, player),
+              IconButton(
+                tooltip: _framed ? 'Fullscreen' : 'Exit fullscreen',
+                visualDensity: VisualDensity.compact,
+                onPressed: _toggleFullscreen,
+                icon: Icon(
+                  _framed
+                      ? PhosphorIcons.cornersOut()
+                      : PhosphorIcons.cornersIn(),
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
               IconButton(
                 tooltip: 'Switch source',
                 visualDensity: VisualDensity.compact,
@@ -999,6 +1028,91 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  /// Quality label button; only shown when the source exposes several
+  /// streams. Switching reopens the stream at the same position.
+  Widget _qualityButton(BuildContext context) {
+    if (_qualities.length < 2) return const SizedBox.shrink();
+    return InkWell(
+      onTap: () => _showQualitySheet(context),
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          _currentQuality.isEmpty ? 'Auto' : _currentQuality.split(',').first,
+          style: context.appTextTheme.labelMedium?.copyWith(
+            color: Colors.white70,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showQualitySheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.6,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+                child: Text(
+                  'Streams',
+                  style: context.appTextTheme.headlineSmall?.copyWith(
+                    color: context.appOnSurface,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                  children: [
+                    for (final option in _qualities)
+                      ListTile(
+                        title: Text(
+                          option.label,
+                          style: context.appTextTheme.bodyMedium?.copyWith(
+                            color: context.appOnSurface,
+                          ),
+                        ),
+                        trailing: option.label == _currentQuality
+                            ? Icon(PhosphorIcons.check(),
+                                color: context.appOnSurface)
+                            : null,
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          unawaited(_switchQuality(option));
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _switchQuality(QualityOption option) async {
+    final player = _player;
+    if (player == null || option.label == _currentQuality) return;
+    final position = player.state.position;
+    final wasPlaying = player.state.playing;
+    setState(() => _currentQuality = option.label);
+    await player.open(Media(option.url, httpHeaders: _sourceHeaders));
+    await player.seek(position);
+    if (wasPlaying) await player.play();
+  }
+
   /// 'CC' button; only shown when the resolved source ships subtitle tracks.
   Widget _subtitleButton(BuildContext context, Player player) {
     if (_subtitles.isEmpty) return const SizedBox.shrink();
@@ -1186,7 +1300,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             for (final audio in realAudio)
                               ListTile(
                                 title: Text(
-                                  audio.title ?? audio.id,
+                                  _audioLabel(audio),
                                   style: context.appTextTheme.bodyMedium
                                       ?.copyWith(
                                     color: context.appOnSurface,
@@ -1214,6 +1328,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
         },
       ),
     );
+  }
+
+  /// Human-readable audio track name: title or language, then codec and
+  /// channel count, instead of the raw numeric track id.
+  String _audioLabel(AudioTrack audio) {
+    final parts = <String>[];
+    final title = audio.title?.trim();
+    final language = audio.language?.trim();
+    if (title != null && title.isNotEmpty) {
+      parts.add(title);
+    } else if (language != null && language.isNotEmpty) {
+      parts.add(language);
+    } else {
+      parts.add('Track ${audio.id}');
+    }
+    final codec = audio.codec?.trim();
+    if (codec != null && codec.isNotEmpty) parts.add(codec.toUpperCase());
+    final channels = audio.channelscount;
+    if (channels != null && channels > 0) parts.add('$channels ch');
+    return parts.join(', ');
   }
 
   Widget _videoBody() {
@@ -1251,9 +1385,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: EdgeInsets.all(_framed ? 10 : 0),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(_framed ? 24 : 0),
                 child: Stack(
                   children: [
                     Positioned.fill(

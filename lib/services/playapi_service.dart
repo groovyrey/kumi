@@ -68,10 +68,17 @@ class PlayapiService {
       streams = const [];
     }
 
-    final best = _bestStream(streams);
-    if (best == null) {
+    final candidates = _rankedStreams(streams);
+    if (candidates.isEmpty) {
       throw const ResolveFailure('YFlix returned nothing playable.');
     }
+    final best = candidates.first;
+    final seenLabels = <String>{};
+    final qualities = <QualityOption>[
+      for (final candidate in candidates)
+        if (seenLabels.add(candidate.label))
+          QualityOption(label: candidate.label, url: candidate.url),
+    ];
     return ResolvedSource(
       playUrl: best.url,
       quality: best.quality,
@@ -80,21 +87,23 @@ class PlayapiService {
         'referer': 'https://yflix.in/',
         'user-agent': AppConfig.webUserAgent,
       },
+      qualities: qualities,
     );
   }
 
-  /// Picks the highest-quality direct stream. Entries that point at download
-  /// or redirect pages instead of media are skipped; HLS wins ties because
-  /// it adapts to the connection.
-  static _StreamCandidate? _bestStream(List<dynamic> streams) {
-    _StreamCandidate? best;
-    for (final entry in streams) {
-      if (entry is! Map) continue;
-      final candidate = _StreamCandidate.from(entry.cast<String, dynamic>());
-      if (candidate == null) continue;
-      if (best == null || candidate.score > best.score) best = candidate;
-    }
-    return best;
+  /// Direct streams ranked best first. Entries that point at download or
+  /// redirect pages instead of media are skipped; HLS wins ties because it
+  /// adapts to the connection.
+  static List<_StreamCandidate> _rankedStreams(List<dynamic> streams) {
+    final candidates = <_StreamCandidate>[
+      for (final entry in streams)
+        if (entry is Map)
+          if (_StreamCandidate.from(entry.cast<String, dynamic>())
+              case final candidate?)
+            candidate,
+    ];
+    candidates.sort((a, b) => b.score.compareTo(a.score));
+    return candidates;
   }
 
   static bool isWrapperHost(String host) {
@@ -107,12 +116,16 @@ class _StreamCandidate {
   const _StreamCandidate({
     required this.url,
     required this.quality,
+    required this.provider,
     required this.score,
   });
 
   final String url;
   final String quality;
+  final String provider;
   final int score;
+
+  String get label => '$quality, $provider';
 
   static final _filePattern = RegExp(r'\.(mp4|mkv)(\?|$)');
 
@@ -132,6 +145,7 @@ class _StreamCandidate {
     return _StreamCandidate(
       url: url,
       quality: quality,
+      provider: entry['provider'] as String? ?? 'YFlix',
       score: pixels * 2 + (isHls ? 1 : 0) - (isPreview ? 5000 : 0),
     );
   }
