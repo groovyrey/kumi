@@ -75,7 +75,7 @@ class AppState extends ChangeNotifier {
     _resolverOverrideKey,
   ];
 
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.dark;
   AccentOption _accent = AccentOption.crimson;
   PlaybackEngine _engine = PlaybackEngine.native;
   bool _hardwareDecode = false;
@@ -113,8 +113,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _themeMode = switch (prefs.getString(_themeModeKey)) {
       'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
+      _ => ThemeMode.dark,
     };
     _accent = AccentOption.values.firstWhere(
       (option) => option.name == prefs.getString(_accentKey),
@@ -264,7 +263,7 @@ class AppState extends ChangeNotifier {
     for (final key in _settingsKeys) {
       await prefs.remove(key);
     }
-    _themeMode = ThemeMode.system;
+    _themeMode = ThemeMode.dark;
     _accent = AccentOption.crimson;
     _engine = PlaybackEngine.native;
     _hardwareDecode = false;

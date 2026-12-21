@@ -20,7 +20,7 @@ class AboutScreen extends StatelessWidget {
       'movie nights: browse the latest films and shows, dive into a title, and '
       'start watching in seconds. No accounts, no ads, no noise.';
   static const _sourceNote = 'Playback sources are listed even when they '
-      'are temporarily offline. Kumi does not pre-check availability — if a '
+      'are temporarily offline. Kumi does not pre-check availability, so if a '
       'source fails to play, it automatically switches to the next working one.';
   static final _features = [
     (
@@ -88,11 +88,9 @@ class AboutScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'OUR PURPOSE',
-                  style: context.appTextTheme.labelSmall?.copyWith(
-                    color: context.appAccent,
-                    letterSpacing: 1.2,
-                    fontWeight: FontWeight.w700,
+                  'Our purpose',
+                  style: context.appTextTheme.headlineSmall?.copyWith(
+                    color: context.appOnSurface,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -154,7 +152,7 @@ class AboutScreen extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  'Kumi is a hobby project — built free, open, and without '
+                  'Kumi is a hobby project, built free, open, and without '
                   'trackers. If it helps you find a movie tonight, that is '
                   'enough.',
                   textAlign: TextAlign.center,
@@ -201,21 +199,18 @@ class AboutScreen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: context.appAccentSoft,
+          color: context.appSurfaceVariant,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: context.appAccent.withValues(alpha: 0.35),
-          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: context.appAccent),
+            Icon(icon, size: 16, color: context.appOnSurface),
             const SizedBox(width: 7),
             Text(
               label,
               style: context.appTextTheme.bodyMedium?.copyWith(
-                color: context.appAccent,
+                color: context.appOnSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -235,10 +230,10 @@ class AboutScreen extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: context.appAccentSoft,
-              borderRadius: BorderRadius.circular(10),
+              color: context.appSurfaceVariant,
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(feature.$1, size: 20, color: context.appAccent),
+            child: Icon(feature.$1, size: 20, color: context.appOnSurface),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -271,9 +266,8 @@ class AboutScreen extends StatelessWidget {
   Widget _sectionLabel(BuildContext context, String label) {
     return Text(
       label,
-      style: context.appTextTheme.titleLarge?.copyWith(
+      style: context.appTextTheme.headlineSmall?.copyWith(
         color: context.appOnSurface,
-        fontWeight: FontWeight.w600,
       ),
     );
   }

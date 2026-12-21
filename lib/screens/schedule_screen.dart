@@ -124,7 +124,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             item: show,
             date: next.airDate,
             label: switch ((next.season, next.episode)) {
-              (final int s, final int e) => 'Season $s · Episode $e',
+              (final int s, final int e) => 'Season $s, Episode $e',
               _ => 'Next episode',
             },
             extra: next.name,
@@ -158,8 +158,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         children: [
           Text(
             'Schedule',
-            style: context.appTextTheme.titleLarge?.copyWith(
-              letterSpacing: -0.5,
+            style: context.appTextTheme.headlineMedium?.copyWith(
+              color: context.appOnSurface,
             ),
           ),
           const SizedBox(height: 20),
@@ -198,7 +198,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             Center(
               child: TextButton(
                 onPressed: _loadEpisodes,
-                child: Text('Could not load next episodes · Tap to retry'),
+                child: Text('Could not load next episodes, tap to retry'),
               ),
             )
           else if (shownEpisodes.isEmpty)
@@ -231,7 +231,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       return Center(
         child: TextButton(
           onPressed: _loadMoreMovies,
-          child: Text('Could not load releases · Tap to retry'),
+          child: Text('Could not load releases, tap to retry'),
         ),
       );
     }
@@ -273,11 +273,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           borderRadius: BorderRadius.circular(AppRadius.control),
           child: Container(
             decoration: BoxDecoration(
-              color: context.appAccentSoft,
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              border: Border.all(
-                color: context.appAccent.withValues(alpha: 0.4),
-              ),
+              color: context.appSurfaceVariant,
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Center(
               child: onPressed == null
@@ -292,13 +289,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         Icon(
                           PhosphorIcons.plus(),
                           size: 18,
-                          color: context.appAccent,
+                          color: context.appOnSurface,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           label,
                           style: context.appTextTheme.bodyMedium?.copyWith(
-                            color: context.appAccent,
+                            color: context.appOnSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -386,14 +383,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: context.appAccentSoft,
-                borderRadius: BorderRadius.circular(8),
+                color: context.appSurfaceVariant,
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 _whenLabel(row.date),
                 style: context.appTextTheme.bodySmall?.copyWith(
-                  color: context.appAccent,
-                  fontWeight: FontWeight.w700,
+                  color: context.appOnSurface,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -407,9 +404,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(
-        label.toUpperCase(),
-        style: context.appTextTheme.labelSmall?.copyWith(
-          color: context.appAccent,
+        label,
+        style: context.appTextTheme.headlineSmall?.copyWith(
+          color: context.appOnSurface,
         ),
       ),
     );

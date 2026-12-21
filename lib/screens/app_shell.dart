@@ -27,6 +27,9 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  /// Phone-shaped content column, centered on wide windows.
+  static const double _contentWidth = 560;
+
   int _index = 0;
   final List<Widget?> _screens = List<Widget?>.filled(6, null);
 
@@ -82,48 +85,71 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.appSurface,
-      appBar: AppBar(
-        backgroundColor: context.appSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 12, right: 4),
-              child: const KumiMark(size: 30),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              _items[_index].$2,
-              style: context.appTextTheme.titleLarge?.copyWith(
-                color: context.appOnSurface,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.5,
+      backgroundColor: context.appBackground,
+      appBar: _index == 0
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _contentWidth),
+                  child: AppBar(
+              backgroundColor: context.appBackground,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              titleSpacing: 0,
+              title: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 4),
+                    child: const KumiMark(size: 30),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _items[_index].$2,
+                    style: context.appTextTheme.titleLarge?.copyWith(
+                      color: context.appOnSurface,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ],
+              ),
+                  ),
+                ),
               ),
             ),
-          ],
-        ),
-      ),
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(
-          index: _index,
-          children: [
-            for (final screen in _screens)
-              screen ?? const SizedBox.shrink(),
-          ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _contentWidth),
+            child: IndexedStack(
+              index: _index,
+              children: [
+                for (final screen in _screens)
+                  screen ?? const SizedBox.shrink(),
+              ],
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: _FloatingNavBar(
-          items: _items,
-          selectedIndex: _index,
-          onTap: _select,
+        child: Align(
+          alignment: Alignment.center,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _contentWidth),
+            child: _FloatingNavBar(
+              items: _items,
+              selectedIndex: _index,
+              onTap: _select,
+            ),
+          ),
         ),
       ),
     );
@@ -197,42 +223,31 @@ class _NavBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: selected
-              ? context.appAccentSoft.withValues(alpha: 0.8)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: selected
-                  ? context.appAccent
-                  : context.appOnSurfaceVariant,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: context.appTextTheme.labelSmall?.copyWith(
-                color: selected
-                    ? context.appAccent
-                    : context.appOnSurfaceVariant,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                fontSize: 10,
-                letterSpacing: 0.2,
-              ),
-            ),
-          ],
+    return Semantics(
+      label: label,
+      selected: selected,
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: selected
+                ? context.appOnSurface.withValues(alpha: 0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Icon(
+            icon,
+            size: 22,
+            color: selected
+                ? context.appOnSurface
+                : context.appOnSurfaceVariant,
+          ),
         ),
       ),
     );

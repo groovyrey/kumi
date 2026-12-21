@@ -73,7 +73,7 @@ class _PosterRailState extends State<PosterRail> {
   @override
   Widget build(BuildContext context) {
     final posterHeight = widget.posterWidth * 1.5;
-    final railHeight = posterHeight + 46;
+    final railHeight = posterHeight + 58;
     return SizedBox(
       height: railHeight,
       child: NotificationListener<ScrollNotification>(

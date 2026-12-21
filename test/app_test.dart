@@ -36,9 +36,9 @@ void main() {
   testWidgets('home renders the personal dashboard shell', (tester) async {
     await boot(tester);
 
-    expect(find.byType(KumiMark), findsWidgets);
-    expect(find.text('Home'), findsWidgets);
-    expect(find.text('Browse'), findsWidgets);
+    expect(find.byType(KumiMark), findsNothing);
+    expect(find.text('Trending'), findsOneWidget);
+    expect(find.text('For you'), findsOneWidget);
     expect(find.text('Screen time'), findsOneWidget);
     expect(find.text('Nothing watched yet'), findsOneWidget);
     expect(find.byIcon(PhosphorIcons.magnifyingGlass()), findsNothing);
@@ -47,7 +47,7 @@ void main() {
   testWidgets('browse carries the search field', (tester) async {
     await boot(tester);
 
-    await tester.tap(find.text('Browse').first);
+    await tester.tap(find.byIcon(PhosphorIcons.compass()).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Browse'), findsWidgets);
@@ -72,7 +72,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('CONTINUE WATCHING'), findsOneWidget);
-    expect(find.text('WATCH HISTORY'), findsOneWidget);
+    expect(find.text('Watch history'), findsOneWidget);
     expect(find.text('Sample Flick'), findsWidgets);
   });
 
@@ -91,7 +91,7 @@ void main() {
     ));
     await tester.pump();
 
-    await tester.tap(find.text('My List').first);
+    await tester.tap(find.byIcon(PhosphorIcons.bookmarks()).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Nothing saved yet'), findsNothing);

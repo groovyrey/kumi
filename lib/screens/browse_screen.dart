@@ -138,9 +138,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   Widget _searchField(BuildContext context) {
-    return SurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      child: TextField(
+    return TextField(
         controller: _controller,
         onChanged: _onChanged,
         onSubmitted: _submit,
@@ -150,9 +148,6 @@ class _BrowseScreenState extends State<BrowseScreen> {
         ),
         decoration: InputDecoration(
           hintText: 'Search movies and series',
-          hintStyle: context.appTextTheme.bodyMedium?.copyWith(
-            color: context.appOnSurfaceVariant,
-          ),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 26,
             minHeight: 26,
@@ -162,8 +157,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
             height: 26,
             child: Icon(
               PhosphorIcons.magnifyingGlass(),
-              size: 20,
-              color: context.appAccent,
+              size: 18,
+              color: context.appOnSurfaceVariant,
             ),
           ),
           suffixIcon: _query.isEmpty
@@ -182,11 +177,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
                     color: context.appOnSurfaceVariant,
                   ),
                 ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
-      ),
-    );
+      );
   }
 
   Widget _searchResults(BuildContext context) {
@@ -196,9 +188,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: Text(
-            'RESULTS FOR "$_query"',
-            style: context.appTextTheme.labelSmall?.copyWith(
-              color: context.appAccent,
+            'Results for "$_query"',
+            style: context.appTextTheme.headlineSmall?.copyWith(
+              color: context.appOnSurface,
             ),
           ),
         ),
@@ -219,9 +211,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: Text(
-            '${genre.name.toUpperCase()} MOVIES',
-            style: context.appTextTheme.labelSmall?.copyWith(
-              color: context.appAccent,
+            '${genre.name} movies',
+            style: context.appTextTheme.headlineSmall?.copyWith(
+              color: context.appOnSurface,
             ),
           ),
         ),
@@ -242,7 +234,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       fieldLeading: Icon(
         PhosphorIcons.squaresFour(),
         size: 20,
-        color: context.appAccent,
+        color: context.appOnSurfaceVariant,
       ),
       onChanged: (value) => setState(() => _genreId = value ?? _allCategories),
       options: [
@@ -265,7 +257,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                   Expanded(
                     child: Text(
                       section.title,
-                      style: context.appTextTheme.headlineMedium?.copyWith(
+                      style: context.appTextTheme.headlineSmall?.copyWith(
                         color: context.appOnSurface,
                       ),
                     ),
@@ -281,7 +273,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                           Text(
                             'See all',
                             style: context.appTextTheme.bodyMedium?.copyWith(
-                              color: context.appAccent,
+                              color: context.appOnSurfaceVariant,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -289,7 +281,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                           Icon(
                             PhosphorIcons.caretRight(),
                             size: 12,
-                            color: context.appAccent,
+                            color: context.appOnSurfaceVariant,
                           ),
                         ],
                       ),
@@ -360,11 +352,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'NOW PLAYING',
-                        style: context.appTextTheme.labelSmall?.copyWith(
-                          color: context.appAccent,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
+                        'Now playing',
+                        style: context.appTextTheme.labelMedium?.copyWith(
+                          color: context.appOnSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -388,9 +378,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                       Row(
                         children: [
                           Icon(
-                            PhosphorIcons.star(),
+                            PhosphorIcons.star(PhosphorIconsStyle.fill),
                             size: 16,
-                            color: context.appAccent,
+                            color: AppColors.star,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -404,13 +394,13 @@ class _BrowseScreenState extends State<BrowseScreen> {
                           Icon(
                             PhosphorIcons.playCircle(),
                             size: 16,
-                            color: context.appAccent,
+                            color: context.appOnSurface,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'Watch',
                             style: context.appTextTheme.bodyMedium?.copyWith(
-                              color: context.appAccent,
+                              color: context.appOnSurface,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -454,12 +444,17 @@ class _BrowseScreenState extends State<BrowseScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Material(
+          color: context.appBackground,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 2),
           child: Text(
             'Browse',
-            style: context.appTextTheme.titleLarge?.copyWith(
-              letterSpacing: -0.5,
+            style: context.appTextTheme.headlineMedium?.copyWith(
+              color: context.appOnSurface,
             ),
           ),
         ),
@@ -483,6 +478,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 SizedBox(width: 170, child: _categoryDropdown(context)),
               ],
             ),
+          ),
+        ),
+            ],
           ),
         ),
         Expanded(
@@ -705,7 +703,7 @@ class _RankedCategoryListState extends State<_RankedCategoryList> {
             Icon(
               PhosphorIcons.caretRight(),
               size: 16,
-              color: context.appAccent,
+              color: context.appOnSurfaceVariant,
             ),
           ],
         ),
@@ -765,20 +763,13 @@ class _RankedCategoryListState extends State<_RankedCategoryList> {
       height: 38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: context.appAccent,
+        color: context.appOnSurface,
         borderRadius: BorderRadius.circular(11),
-        boxShadow: [
-          BoxShadow(
-            color: context.appAccent.withValues(alpha: 0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Text(
         '#$rank',
         style: context.appTextTheme.titleMedium?.copyWith(
-          color: context.appOnAccent,
+          color: context.appBackground,
           fontWeight: FontWeight.w800,
           height: 1,
         ),

@@ -14,15 +14,18 @@ class AppColors {
   static const _lError = Color(0xFF9F2F2D);
   static const _lSurfaceVar = Color(0xFFF0EEE9);
 
-  // ── Dark theme base values (true black, Netflix style) ───────────
-  static const _dBckground = Color(0xFF000000); // pure black
-  static const _dSurface = Color(0xFF141414); // Netflix card surface
-  static const _dOnSurface = Color(0xFFF5F5F5); // near-white
-  static const _dOnSurfaceVar = Color(0xFFB3B3B3); // Netflix gray
-  static const _dOutline = Color(0xFF2F2F2F);
-  static const _dCardBorder = Color(0xFF2F2F2F);
+  // ── Dark theme base values (cinema black, pill chips) ────────────
+  static const _dBckground = Color(0xFF0A0A0B); // near black canvas
+  static const _dSurface = Color(0xFF151517); // raised card surface
+  static const _dOnSurface = Color(0xFFF4F4F5); // near-white
+  static const _dOnSurfaceVar = Color(0xFF9A9AA1); // quiet gray
+  static const _dOutline = Color(0xFF262629);
+  static const _dCardBorder = Color(0xFF232326);
   static const _dError = Color(0xFFE58B89);
-  static const _dSurfaceVar = Color(0xFF1E1E1E);
+  static const _dSurfaceVar = Color(0xFF232326); // chip fill
+
+  /// Rating star yellow, shared by both themes.
+  static const star = Color(0xFFF5C518);
 
   // ── Runtime brightness + accent flags ─────────────────────────────
   static bool _isDark = false;
@@ -175,6 +178,106 @@ enum AccentOption {
 
 // ── Theme builders ──────────────────────────────────────────────────
 
+/// Component-level styling shared by both themes: pill inputs and chips,
+/// flat transparent bars, stadium buttons, rounded sheets and dialogs.
+ThemeData _withComponents(ThemeData base) {
+  final onSurface = AppColors.onSurface;
+  final outline = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(999),
+    borderSide: BorderSide.none,
+  );
+  return base.copyWith(
+    appBarTheme: AppBarTheme(
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: base.textTheme.titleLarge?.copyWith(
+        color: onSurface,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.surfaceVariant,
+      hintStyle: TextStyle(color: AppColors.onSurfaceVariant),
+      prefixIconColor: AppColors.onSurfaceVariant,
+      suffixIconColor: AppColors.onSurfaceVariant,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      border: outline,
+      enabledBorder: outline,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(999),
+        borderSide: BorderSide(color: onSurface.withValues(alpha: 0.25)),
+      ),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: AppColors.surfaceVariant,
+      selectedColor: AppColors.accentSoft,
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      labelStyle: base.textTheme.labelMedium?.copyWith(
+        color: onSurface,
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      trackOutlineColor:
+          const WidgetStatePropertyAll(Colors.transparent),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? AppColors.accent
+            : AppColors.surfaceVariant,
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: onSurface,
+        shape: const StadiumBorder(),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: AppColors.cardBorder,
+      thickness: 1,
+      space: 1,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: onSurface,
+      linearTrackColor: AppColors.surfaceVariant,
+      circularTrackColor: AppColors.surfaceVariant,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.onSurface,
+      contentTextStyle: TextStyle(color: AppColors.background),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+    ),
+  );
+}
+
 ThemeData buildAppTheme() {
   final base = ThemeData(
     useMaterial3: true,
@@ -201,8 +304,10 @@ ThemeData buildAppTheme() {
     splashFactory: InkRipple.splashFactory,
   );
 
-  return base.copyWith(
-    textTheme: buildAppTextTheme(base.textTheme),
+  return _withComponents(
+    base.copyWith(
+      textTheme: buildAppTextTheme(base.textTheme),
+    ),
   );
 }
 
@@ -232,8 +337,10 @@ ThemeData buildDarkTheme() {
     splashFactory: InkRipple.splashFactory,
   );
 
-  return base.copyWith(
-    textTheme: buildAppTextTheme(base.textTheme),
+  return _withComponents(
+    base.copyWith(
+      textTheme: buildAppTextTheme(base.textTheme),
+    ),
   );
 }
 
@@ -286,6 +393,26 @@ TextTheme buildAppTextTheme(TextTheme base) {
       fontSize: 13,
       fontWeight: FontWeight.w500,
       letterSpacing: 0.2,
+    ),
+    labelLarge: sans.labelLarge?.copyWith(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    ),
+    titleMedium: sans.titleMedium?.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+    ),
+    headlineSmall: sans.headlineSmall?.copyWith(
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
+      height: 1.15,
+      letterSpacing: -0.01,
+    ),
+    bodySmall: sans.bodySmall?.copyWith(
+      fontSize: 12,
+      height: 1.4,
+      color: AppColors.onSurfaceVariant,
     ),
   );
 }

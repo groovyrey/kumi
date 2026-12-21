@@ -6,6 +6,8 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../config.dart';
+import '../models/cast_member.dart';
+import '../models/genre.dart';
 import '../models/media_item.dart';
 import '../models/series_details.dart';
 import '../models/tv_season.dart';
@@ -13,6 +15,9 @@ import '../services/favorites.dart';
 import '../services/tmdb_service.dart';
 import '../services/watch_history.dart';
 import '../theme/app_theme.dart';
+import '../utils/format.dart';
+import '../widgets/info_chip.dart';
+import '../widgets/section_header.dart';
 import '../widgets/web_controls.dart';
 import 'player_screen.dart';
 
@@ -34,6 +39,7 @@ class _DetailScreenState extends State<DetailScreen> {
   String? _trailerKey;
   List<TvSeason>? _seasons;
   EpisodeAir? _nextEpisode;
+  List<CastMember>? _cast;
   int _season = 1;
   int _episode = 1;
 
@@ -61,7 +67,19 @@ class _DetailScreenState extends State<DetailScreen> {
   void initState() {
     super.initState();
     _loadTrailer();
+    _loadCast();
     if (_isTv) _loadSeasons();
+  }
+
+  Future<void> _loadCast() async {
+    List<CastMember> members;
+    try {
+      members = await _tmdb.cast(item.id, item.mediaType);
+    } catch (_) {
+      members = const [];
+    }
+    if (!mounted) return;
+    setState(() => _cast = members);
   }
 
   Future<void> _loadTrailer() async {
@@ -148,155 +166,192 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    height: 240,
-                    width: double.infinity,
-                    color: context.appSurfaceVariant,
-                    child: _trailerKey != null
-                        ? _TrailerBackground(videoKey: _trailerKey!)
-                        : _backdrop(context),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: Container(
-                      height: 60,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [
-                            context.appSurface,
-                            context.appSurface.withValues(alpha: 0.0),
-                          ],
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(24),
+                ),
+                child: SizedBox(
+                  height: 300,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Container(
+                        color: context.appSurfaceVariant,
+                        child: _trailerKey != null
+                            ? _TrailerBackground(videoKey: _trailerKey!)
+                            : _backdrop(context),
+                      ),
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              stops: const [0.0, 0.45, 1.0],
+                              colors: [
+                                Colors.black.withValues(alpha: 0.55),
+                                Colors.black.withValues(alpha: 0.08),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: IconButton.styleFrom(
-                        backgroundColor:
-                            context.appSurface.withValues(alpha: 0.9),
+                      Positioned(
+                        top: 14,
+                        left: 14,
+                        child: _RoundIconButton(
+                          icon: PhosphorIcons.arrowLeft(),
+                          onTap: () => Navigator.pop(context),
+                        ),
                       ),
-                      icon: Icon(PhosphorIcons.arrowLeft()),
-                    ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: ListenableBuilder(
-                      listenable: Favorites.instance,
-                      builder: (context, _) {
-                        final saved = Favorites.instance.contains(item);
-                        return IconButton(
-                          tooltip: saved ? 'Remove from My List' : 'Add to My List',
-                          onPressed: () => Favorites.instance.toggle(item),
-                          style: IconButton.styleFrom(
-                            backgroundColor: saved
-                                ? context.appAccent.withValues(alpha: 0.92)
-                                : context.appSurface.withValues(alpha: 0.9),
-                            foregroundColor: saved
-                                ? context.appOnAccent
-                                : context.appOnSurface,
+                      Positioned(
+                        top: 14,
+                        right: 14,
+                        child: ListenableBuilder(
+                          listenable: Favorites.instance,
+                          builder: (context, _) {
+                            final saved = Favorites.instance.contains(item);
+                            return _RoundIconButton(
+                              icon: saved
+                                  ? PhosphorIcons.heart(PhosphorIconsStyle.fill)
+                                  : PhosphorIcons.heart(),
+                              color: saved ? AppColors.star : Colors.white,
+                              onTap: () => Favorites.instance.toggle(item),
+                            );
+                          },
+                        ),
+                      ),
+                      if (_trailerKey != null)
+                        Positioned(
+                          right: 14,
+                          bottom: 14,
+                          child: _TrailerChip(videoKey: _trailerKey!),
+                        ),
+                      Center(
+                        child: GestureDetector(
+                          onTap: () => _play(context),
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Icon(
+                              PhosphorIcons.play(PhosphorIconsStyle.fill),
+                              color: Colors.white,
+                              size: 28,
+                            ),
                           ),
-                          icon: Icon(
-                            saved
-                                ? PhosphorIcons.heart(PhosphorIconsStyle.fill)
-                                : PhosphorIcons.heart(),
-                          ),
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                  if (_trailerKey != null)
-                    Positioned(
-                      right: 12,
-                      bottom: 18,
-                      child: _TrailerChip(videoKey: _trailerKey!),
-                    ),
-                ],
+                ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 6, 22, 28),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (item.releaseDate.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          formatReleaseDate(item.releaseDate),
+                          style: context.appTextTheme.bodySmall?.copyWith(
+                            color: context.appOnSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
                     Text(
                       item.title,
-                      style: context.appTextTheme.displayMedium?.copyWith(
+                      style: context.appTextTheme.headlineMedium?.copyWith(
                         color: context.appOnSurface,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        _iconLabel(context, PhosphorIcons.star(),
-                            item.rating.toStringAsFixed(1)),
-                        const SizedBox(width: 14),
-                        if (item.releaseDate.isNotEmpty)
-                          _iconLabel(
-                              context, PhosphorIcons.calendar(), item.releaseDate),
+                        InfoChip(
+                          label: item.mediaType == 'tv' ? 'Series' : 'Movie',
+                        ),
+                        for (final id in item.genreIds.take(2))
+                          if (Genre.nameFor(id) case final name?)
+                            InfoChip(label: name),
+                        InfoChip(
+                          label: item.releaseDate.length >= 4
+                              ? releaseYear(item.releaseDate)
+                              : 'TBA',
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+                    _ratingRow(context),
+                    const SizedBox(height: 24),
+                    if (_cast case final cast? when cast.isNotEmpty) ...[
+                      SectionHeader(
+                        title: 'Cast',
+                        padding: const EdgeInsets.only(bottom: 12),
+                      ),
+                      _castStrip(context, cast),
+                      const SizedBox(height: 24),
+                    ],
                     if (_isUpcoming)
                       _comingSoonCard(context, item.releaseDate)
-                    else
+                    else if (_isTv)
                       _playButton(context),
                     if (_isTv) ...[
                       const SizedBox(height: 28),
                       _seasonsSection(context),
                     ],
                     const SizedBox(height: 24),
-                    Text(
-                      'Overview',
-                      style: context.appTextTheme.headlineSmall?.copyWith(
-                        color: context.appOnSurface,
-                      ),
+                    SectionHeader(
+                      title: 'Synopsis',
+                      padding: const EdgeInsets.only(bottom: 8),
                     ),
-                    const SizedBox(height: 8),
                     Text(
                       item.overview.isEmpty
                           ? 'No synopsis available.'
                           : item.overview,
                       style: context.appTextTheme.bodyLarge?.copyWith(
                         color: context.appOnSurfaceVariant,
-                        height: 1.5,
+                        height: 1.55,
                       ),
                     ),
                     if (item.mediaType == 'movie' && _isUpcoming) ...[
                       const SizedBox(height: 26),
-                      Text(
-                        'Watch on CineSrc',
-                        style: context.appTextTheme.headlineSmall?.copyWith(
-                          color: context.appOnSurface,
-                        ),
+                      SectionHeader(
+                        title: 'Watch on CineSrc',
+                        padding: const EdgeInsets.only(bottom: 10),
                       ),
-                      const SizedBox(height: 10),
                       Text(
                         'Available on CineSrc after the release date.',
                         style: context.appTextTheme.bodyMedium,
                       ),
                     ] else ...[
                       const SizedBox(height: 26),
-                      Text(
-                        'Play sources',
-                        style: context.appTextTheme.headlineSmall?.copyWith(
-                          color: context.appOnSurface,
-                        ),
+                      SectionHeader(
+                        title: 'Play sources',
+                        padding: const EdgeInsets.only(bottom: 10),
                       ),
-                      const SizedBox(height: 10),
                       _SourceButton(
                         label: 'CineSrc',
                         hint: 'Embed source',
@@ -317,7 +372,9 @@ class _DetailScreenState extends State<DetailScreen> {
                   ],
                 ),
               ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -335,27 +392,96 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
+  Widget _ratingRow(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          PhosphorIcons.star(PhosphorIconsStyle.fill),
+          size: 20,
+          color: AppColors.star,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          '${item.rating.toStringAsFixed(1)}/10',
+          style: context.appTextTheme.titleMedium?.copyWith(
+            color: context.appOnSurface,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
+        ),
+        if (item.voteCount > 0) ...[
+          const SizedBox(width: 8),
+          Text(
+            '${compactCount(item.voteCount)} votes',
+            style: context.appTextTheme.bodySmall?.copyWith(
+              color: context.appOnSurfaceVariant,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _castStrip(BuildContext context, List<CastMember> cast) {
+    return SizedBox(
+      height: 96,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: cast.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          final member = cast[i];
+          return Tooltip(
+            message: member.name,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: SizedBox(
+                width: 86,
+                height: 96,
+                child: Image.network(
+                  member.profileUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: context.appSurfaceVariant,
+                    child: Icon(
+                      PhosphorIcons.user(),
+                      color: context.appOnSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _playButton(BuildContext context) {
     final label = _seasons == null || _seasons!.isEmpty
         ? 'Play Now'
-        : 'Play S$_season · E$_episode';
+        : 'Play S$_season E$_episode';
     return SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
         onPressed: () => _play(context),
         style: FilledButton.styleFrom(
-          backgroundColor: context.appAccent,
-          foregroundColor: context.appOnAccent,
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          backgroundColor: context.appOnSurface,
+          foregroundColor: context.appBackground,
+          padding: const EdgeInsets.symmetric(vertical: 15),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(999),
           ),
         ),
-        icon: Icon(PhosphorIcons.play(), size: 30),
+        icon: Icon(
+          PhosphorIcons.play(PhosphorIconsStyle.fill),
+          size: 22,
+        ),
         label: Text(
           label,
           style: context.appTextTheme.titleMedium?.copyWith(
-            color: context.appOnAccent,
+            color: context.appBackground,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -496,8 +622,8 @@ class _DetailScreenState extends State<DetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'S$season · E$episode  '
-                  '${next.name.isEmpty ? '' : '· ${next.name}'}',
+                  'S$season E$episode'
+                  '${next.name.isEmpty ? '' : ', ${next.name}'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.appTextTheme.bodyMedium?.copyWith(
@@ -609,13 +735,33 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
-  Widget _iconLabel(BuildContext context, IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: context.appAccent),
-        const SizedBox(width: 5),
-        Text(text, style: context.appTextTheme.bodyMedium),
-      ],
+}
+
+/// Circular translucent button laid over the hero image.
+class _RoundIconButton extends StatelessWidget {
+  const _RoundIconButton({
+    required this.icon,
+    required this.onTap,
+    this.color,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 20, color: color ?? Colors.white),
+      ),
     );
   }
 }
@@ -732,19 +878,30 @@ class _SourceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: context.appSurface,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.cardBorder),
         ),
         child: Row(
           children: [
-            Icon(PhosphorIcons.playCircle(),
-                size: 22, color: context.appAccent),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: context.appSurfaceVariant,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                PhosphorIcons.play(PhosphorIconsStyle.fill),
+                size: 16,
+                color: context.appOnSurface,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -752,8 +909,9 @@ class _SourceButton extends StatelessWidget {
                 children: [
                   Text(
                     'Watch on $label',
-                    style: context.appTextTheme.titleLarge?.copyWith(
+                    style: context.appTextTheme.titleMedium?.copyWith(
                       color: context.appOnSurface,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (hint != null)
@@ -767,7 +925,7 @@ class _SourceButton extends StatelessWidget {
               ),
             ),
             Icon(PhosphorIcons.caretRight(),
-                size: 16, color: context.appAccent),
+                size: 16, color: context.appOnSurfaceVariant),
           ],
         ),
       ),
@@ -854,6 +1012,6 @@ class _EpisodeTile extends StatelessWidget {
       if (episode.airDate.isNotEmpty) episode.airDate,
       if (episode.rating > 0) '${episode.rating.toStringAsFixed(1)} rating',
     ];
-    return parts.isEmpty ? 'Season $season' : parts.join(' · ');
+    return parts.isEmpty ? 'Season $season' : parts.join(', ');
   }
 }

@@ -7,6 +7,7 @@ class MediaItem {
   final String posterPath;
   final String? backdropPath;
   final double rating;
+  final int voteCount;
   final String releaseDate;
   final List<int> genreIds;
   final String mediaType;
@@ -18,6 +19,7 @@ class MediaItem {
     required this.posterPath,
     this.backdropPath,
     required this.rating,
+    this.voteCount = 0,
     required this.releaseDate,
     required this.genreIds,
     required this.mediaType,
@@ -38,6 +40,7 @@ class MediaItem {
       posterPath: json['poster_path'] as String? ?? '',
       backdropPath: json['backdrop_path'] as String?,
       rating: (json['vote_average'] as num?)?.toDouble() ?? 0,
+      voteCount: json['vote_count'] as int? ?? 0,
       releaseDate: (json['release_date'] as String?) ??
           (json['first_air_date'] as String?) ??
           '',

@@ -66,6 +66,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _controlsVisible = true;
   Timer? _hideTimer;
   double? _dragSeconds;
+  bool? _seekEffectForward;
+  int _seekEffectId = 0;
+  Timer? _seekEffectTimer;
   String? _nativeSourceName;
   List<SubtitleInfo> _subtitles = const [];
   String? _activeSubtitleUrl;
@@ -125,6 +128,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _positionSub = null;
     _completedSub = null;
     _hideTimer?.cancel();
+    _seekEffectTimer?.cancel();
     unawaited(_errorSub?.cancel());
     _errorSub = null;
     EmbedAdGuard.detach();
@@ -583,6 +587,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_mode != _PlayerMode.native || player == null) {
       return const SizedBox.shrink();
     }
+    final wide = MediaQuery.sizeOf(context).width > 520;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -590,34 +595,42 @@ class _PlayerScreenState extends State<PlayerScreen> {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.85),
+            Colors.black.withValues(alpha: 0.8),
+            Colors.black.withValues(alpha: 0.25),
             Colors.transparent,
           ],
         ),
       ),
-      padding: const EdgeInsets.only(left: 8, right: 16, top: 18, bottom: 8),
+      padding: const EdgeInsets.fromLTRB(16, 32, 16, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
               _timeText(context, player.stream.position, player.state.position),
-              Expanded(child: _seekBar(context, player)),
+              const Spacer(),
               _timeText(context, player.stream.duration, player.state.duration),
             ],
           ),
+          const SizedBox(height: 2),
+          _seekBar(context, player),
           Row(
             children: [
-              _speedButton(context, player),
-              const SizedBox(width: 4),
-              _subtitleButton(context, player),
-              const SizedBox(width: 4),
-              _audioButton(context, player),
+              if (wide) _volumeControls(context, player),
               const Spacer(),
-              Text(
-                _nativeLabel.isNotEmpty ? _nativeLabel : 'Native',
-                style: context.appTextTheme.labelMedium?.copyWith(
-                  color: Colors.white38,
+              _transport(context, player),
+              const Spacer(),
+              _speedButton(context, player),
+              _subtitleButton(context, player),
+              _audioButton(context, player),
+              IconButton(
+                tooltip: 'Switch source',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _showSourceSheet(context),
+                icon: Icon(
+                  PhosphorIcons.dotsThreeVertical(),
+                  color: Colors.white,
+                  size: 20,
                 ),
               ),
             ],
@@ -627,35 +640,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  /// Big central transport cluster: rewind 10s, play/pause, forward 10s.
-  Widget _centerControls(BuildContext context) {
-    final player = _player;
-    if (_mode != _PlayerMode.native || player == null) {
-      return const SizedBox.shrink();
-    }
+  /// Minimal transport cluster: back 10s, play/pause, forward 10s.
+  Widget _transport(BuildContext context, Player player) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          padding: const EdgeInsets.all(10),
-          iconSize: 40,
+          padding: const EdgeInsets.all(6),
+          iconSize: 28,
+          tooltip: 'Back 10 seconds',
           onPressed: () {
             _hideTimer?.cancel();
             _seekBy(player, -10);
+            _showSeekEffect(forward: false);
             _scheduleHide();
           },
-          icon: Icon(Icons.replay_10, color: Colors.white),
+          icon: Icon(PhosphorIcons.rewind(), color: Colors.white),
         ),
         _centerPlayPauseButton(context, player),
         IconButton(
-          padding: const EdgeInsets.all(10),
-          iconSize: 40,
+          padding: const EdgeInsets.all(6),
+          iconSize: 28,
+          tooltip: 'Forward 10 seconds',
           onPressed: () {
             _hideTimer?.cancel();
             _seekBy(player, 10);
+            _showSeekEffect(forward: true);
             _scheduleHide();
           },
-          icon: Icon(Icons.forward_10, color: Colors.white),
+          icon: Icon(PhosphorIcons.fastForward(), color: Colors.white),
         ),
       ],
     );
@@ -667,6 +680,68 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(player.seek(target));
   }
 
+  /// Flashes the side indicator after a double-tap or transport seek.
+  void _showSeekEffect({required bool forward}) {
+    _seekEffectTimer?.cancel();
+    setState(() {
+      _seekEffectForward = forward;
+      _seekEffectId++;
+    });
+    _seekEffectTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _seekEffectForward = null);
+    });
+  }
+
+  Widget _seekEffectOverlay() {
+    final forward = _seekEffectForward;
+    return IgnorePointer(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        child: forward == null
+            ? const SizedBox.shrink()
+            : Align(
+                key: ValueKey(_seekEffectId),
+                alignment:
+                    forward ? Alignment.centerRight : Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 56),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          forward
+                              ? PhosphorIcons.fastForward()
+                              : PhosphorIcons.rewind(),
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          '10s',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
   Widget _centerPlayPauseButton(BuildContext context, Player player) {
     return StreamBuilder<bool>(
       stream: player.stream.playing,
@@ -675,8 +750,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final playing = snap.data ?? player.state.playing;
         final completed = player.state.completed;
         return IconButton(
-          padding: const EdgeInsets.all(12),
-          iconSize: 72,
+          padding: const EdgeInsets.all(8),
+          iconSize: 36,
+          tooltip: playing ? 'Pause' : 'Play',
           onPressed: () {
             _hideTimer?.cancel();
             if (completed) {
@@ -690,11 +766,56 @@ class _PlayerScreenState extends State<PlayerScreen> {
           icon: Icon(
             completed
                 ? PhosphorIcons.arrowsClockwise()
-                : (playing
-                    ? PhosphorIcons.pause()
-                    : PhosphorIcons.play()),
+                : (playing ? PhosphorIcons.pause() : PhosphorIcons.play()),
             color: Colors.white,
           ),
+        );
+      },
+    );
+  }
+
+  /// Compact speaker icon plus volume slider, shown on wide layouts.
+  Widget _volumeControls(BuildContext context, Player player) {
+    return StreamBuilder<double>(
+      stream: player.stream.volume,
+      initialData: player.state.volume,
+      builder: (context, snap) {
+        final volume = (snap.data ?? 100).clamp(0.0, 100.0);
+        return Row(
+          children: [
+            IconButton(
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              tooltip: volume > 0 ? 'Mute' : 'Unmute',
+              onPressed: () => unawaited(player.setVolume(volume > 0 ? 0 : 100)),
+              icon: Icon(
+                volume == 0
+                    ? PhosphorIcons.speakerSlash()
+                    : PhosphorIcons.speakerHigh(),
+                color: Colors.white,
+                size: 18,
+              ),
+            ),
+            SizedBox(
+              width: 72,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2,
+                  thumbShape:
+                      const RoundSliderThumbShape(enabledThumbRadius: 5),
+                  overlayShape: SliderComponentShape.noOverlay,
+                  activeTrackColor: Colors.white,
+                  inactiveTrackColor: Colors.white24,
+                  thumbColor: Colors.white,
+                ),
+                child: Slider(
+                  value: volume,
+                  max: 100,
+                  onChanged: (value) => unawaited(player.setVolume(value)),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -718,6 +839,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  /// Thin progress track with a dot handle, draggable and tappable.
   Widget _seekBar(BuildContext context, Player player) {
     return StreamBuilder<Duration>(
       stream: player.stream.position,
@@ -736,18 +858,68 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ? drag * 1000
                     : (snapPos.data ?? Duration.zero).inMilliseconds.toDouble())
                 .clamp(0.0, max);
-            return Slider(
-              value: value,
-              min: 0,
-              max: max,
-              activeColor: context.appAccent,
-              inactiveColor: Colors.white24,
-              onChangeStart: (_) => _hideTimer?.cancel(),
-              onChanged: (v) => setState(() => _dragSeconds = v / 1000),
-              onChangeEnd: (v) {
-                setState(() => _dragSeconds = null);
-                unawaited(player.seek(Duration(milliseconds: v.round())));
-                _scheduleHide();
+            final fraction = (value / max).clamp(0.0, 1.0);
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                void update(double dx) {
+                  final f = (dx / width).clamp(0.0, 1.0);
+                  setState(() => _dragSeconds = f * duration.inSeconds);
+                }
+
+                void commit() {
+                  final target = _dragSeconds;
+                  setState(() => _dragSeconds = null);
+                  if (target != null) {
+                    unawaited(player.seek(Duration(seconds: target.round())));
+                  }
+                  _scheduleHide();
+                }
+
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: (_) => _hideTimer?.cancel(),
+                  onHorizontalDragUpdate: (d) => update(d.localPosition.dx),
+                  onHorizontalDragEnd: (_) => commit(),
+                  onTapDown: (d) => update(d.localPosition.dx),
+                  onTapUp: (_) => commit(),
+                  child: SizedBox(
+                    height: 22,
+                    child: Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        Container(
+                          height: 3,
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: fraction,
+                          child: Container(
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment(fraction * 2 - 1, 0),
+                          child: Container(
+                            width: 11,
+                            height: 11,
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
               },
             );
           },
@@ -1056,59 +1228,79 @@ class _PlayerScreenState extends State<PlayerScreen> {
       behavior: HitTestBehavior.opaque,
       onTap: _toggleControls,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: const Color(0xFF0B0B10),
         body: SafeArea(
-          child: Stack(
-            children: [
-              Positioned.fill(child: _buildPlayerArea()),
-              if (_nativeFailed)
-                Positioned(
-                  top: 10,
-                  left: 12,
-                  right: 12,
-                  child: _fallbackBanner(context),
-                ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  ignoring: !_controlsVisible,
-                  child: AnimatedOpacity(
-                    opacity: _controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: _topBar(context),
-                  ),
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF0B0B10), Color(0xFF1C1C2B)],
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onDoubleTapDown: (details) {
+                          final player = _player;
+                          if (_mode != _PlayerMode.native || player == null) {
+                            return;
+                          }
+                          final forward = details.localPosition.dx >
+                              MediaQuery.sizeOf(context).width / 2;
+                          _hideTimer?.cancel();
+                          _seekBy(player, forward ? 10 : -10);
+                          _showSeekEffect(forward: forward);
+                          _scheduleHide();
+                        },
+                        onDoubleTap: () {},
+                        child: _buildPlayerArea(),
+                      ),
+                    ),
+                    Positioned.fill(child: _seekEffectOverlay()),
+                    if (_nativeFailed)
+                      Positioned(
+                        top: 10,
+                        left: 12,
+                        right: 12,
+                        child: _fallbackBanner(context),
+                      ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        ignoring: !_controlsVisible,
+                        child: AnimatedOpacity(
+                          opacity: _controlsVisible ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: _topBar(context),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        ignoring: !_controlsVisible,
+                        child: AnimatedOpacity(
+                          opacity: _controlsVisible ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: _bottomControls(context),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !_controlsVisible,
-                  child: AnimatedOpacity(
-                    opacity: _controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Center(child: _centerControls(context)),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  ignoring: !_controlsVisible,
-                  child: AnimatedOpacity(
-                    opacity: _controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: _bottomControls(context),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1171,9 +1363,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Widget _topBar(BuildContext context) {
-    final subtitle = _mode == _PlayerMode.native
-        ? 'Playing via $_nativeLabel'
-        : null;
+    final subtitle = widget.media == 'tvplay'
+        ? 'Season ${widget.season}, Episode ${widget.episode}'
+        : (_nativeLabel.isNotEmpty ? 'Playing via $_nativeLabel' : null);
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -1181,19 +1373,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.85),
+            Colors.black.withValues(alpha: 0.55),
             Colors.transparent,
           ],
         ),
       ),
-      padding: const EdgeInsets.only(left: 4, right: 8, top: 6, bottom: 18),
+      padding: const EdgeInsets.fromLTRB(6, 6, 12, 32),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.pop(context),
-            icon: Icon(PhosphorIcons.arrowLeft(), color: Colors.white, size: 26),
+            tooltip: 'Back',
+            icon: Icon(PhosphorIcons.caretLeft(), color: Colors.white, size: 26),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1202,9 +1395,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   widget.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.appTextTheme.titleLarge?.copyWith(
+                  style: context.appTextTheme.titleMedium?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
+                    fontSize: 17,
                   ),
                 ),
                 if (subtitle != null)
@@ -1213,19 +1407,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.appTextTheme.bodySmall?.copyWith(
-                      color: Colors.white70,
+                      color: Colors.white60,
                     ),
                   ),
               ],
-            ),
-          ),
-          IconButton(
-            onPressed: () => _showSourceSheet(context),
-            tooltip: 'Switch source',
-            icon: Icon(
-              PhosphorIcons.arrowsClockwise(),
-              color: Colors.white,
-              size: 24,
             ),
           ),
         ],

@@ -5,70 +5,83 @@ import '../models/media_item.dart';
 import '../services/favorites.dart';
 import '../theme/app_theme.dart';
 
+/// Rounded poster card. When [width] is null it fills the parent width, so the
+/// same widget works inside rails and inside grid cells.
 class MediaPoster extends StatelessWidget {
   const MediaPoster({
     super.key,
     required this.item,
-    this.width = 130,
+    this.width,
     this.onTap,
     this.rank,
+    this.showTitle = true,
+    this.showFavorite = true,
   });
 
   final MediaItem item;
-  final double width;
+  final double? width;
   final VoidCallback? onTap;
 
   /// When set, a leaderboard-style "#N" badge is drawn on the poster.
   final int? rank;
+  final bool showTitle;
+  final bool showFavorite;
 
   @override
   Widget build(BuildContext context) {
-    final height = width * 1.5;
-    return SizedBox(
-      width: width,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                Container(
-                  width: width,
-                  height: height,
-                  decoration: BoxDecoration(
-                    color: context.appSurface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.cardBorder),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: item.posterUrl.isEmpty
-                      ? _placeholder(context)
-                      : Image.network(
-                          item.posterUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _placeholder(context),
-                        ),
-                ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: ListenableBuilder(
-                    listenable: Favorites.instance,
-                    builder: (context, _) {
-                      final saved = Favorites.instance.contains(item);
-                      return _FavoriteButton(item: item, saved: saved);
-                    },
-                  ),
-                ),
-                if (rank != null)
-                  Positioned(
-                    left: 7,
-                    bottom: 7,
-                    child: _RankBadge(rank: rank!),
-                  ),
-              ],
+    Widget poster = AspectRatio(
+      aspectRatio: 2 / 3,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: context.appSurface,
+              borderRadius: BorderRadius.circular(16),
             ),
+            clipBehavior: Clip.antiAlias,
+            child: item.posterUrl.isEmpty
+                ? _placeholder(context)
+                : Image.network(
+                    item.posterUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _placeholder(context),
+                  ),
+          ),
+          if (showFavorite)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: ListenableBuilder(
+                listenable: Favorites.instance,
+                builder: (context, _) {
+                  final saved = Favorites.instance.contains(item);
+                  return _FavoriteButton(item: item, saved: saved);
+                },
+              ),
+            ),
+          if (rank != null)
+            Positioned(
+              left: 7,
+              bottom: 7,
+              child: _RankBadge(rank: rank!),
+            ),
+        ],
+      ),
+    );
+
+    if (width != null) {
+      poster = SizedBox(width: width, child: poster);
+    }
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          poster,
+          if (showTitle) ...[
             const SizedBox(height: 8),
             Text(
               item.title,
@@ -79,7 +92,7 @@ class MediaPoster extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -113,9 +126,6 @@ class _RankBadge extends StatelessWidget {
             ? context.appAccent
             : Colors.black.withValues(alpha: 0.62),
         borderRadius: BorderRadius.circular(9),
-        border: featured
-            ? null
-            : Border.all(color: Colors.white.withValues(alpha: 0.35)),
       ),
       child: Text(
         '$rank',
@@ -146,15 +156,13 @@ class _FavoriteButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.55),
           shape: BoxShape.circle,
-          border: Border.all(
-            color: saved ? Colors.white : Colors.white.withValues(alpha: 0.55),
-            width: saved ? 1.4 : 1,
-          ),
         ),
         child: Icon(
-          saved ? PhosphorIcons.heart(PhosphorIconsStyle.fill) : PhosphorIcons.heart(),
+          saved
+              ? PhosphorIcons.heart(PhosphorIconsStyle.fill)
+              : PhosphorIcons.heart(),
           size: 16,
-          color: Colors.white,
+          color: saved ? AppColors.star : Colors.white,
         ),
       ),
     );

@@ -1,11 +1,8 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../config.dart';
 import '../models/media_item.dart';
 import '../services/screen_time.dart';
 import '../services/tmdb_service.dart';
@@ -13,13 +10,16 @@ import '../services/version_checker.dart';
 import '../services/watch_history.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
-import '../widgets/poster_rail.dart';
+import '../widgets/media_poster.dart';
+import '../widgets/section_header.dart';
+import '../widgets/trending_carousel.dart';
 import '../widgets/web_controls.dart';
 import 'detail_screen.dart';
+import 'for_you_screen.dart';
 import 'player_screen.dart';
 
-/// Netflix-style landing: a spotlight hero, continue watching, discovery
-/// rails, watch history and a compact screen-time card.
+/// Landing feed: a tab strip over a center-focused trending carousel, then
+/// the For you grid, continue watching, watch history and screen time.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -28,17 +28,25 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _tabs = ['Trending', 'New', 'Movies', 'Series', 'TV shows'];
+
   final WatchHistory _history = WatchHistory.instance;
   final TmdbService _tmdb = TmdbService();
 
-  MediaItem? _featured;
+  final Map<int, List<MediaItem>> _feeds = {};
+  final Set<int> _loadingTabs = {};
+  int _tab = 0;
+
+  List<MediaItem> _forYou = [];
+
   VersionInfo? _update;
 
   @override
   void initState() {
     super.initState();
     _checkForUpdate();
-    _loadHero();
+    _loadTab(0);
+    _loadForYou();
   }
 
   Future<void> _checkForUpdate() async {
@@ -51,15 +59,65 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _update = update);
   }
 
-  Future<void> _loadHero() async {
+  Future<void> _loadForYou() async {
     try {
-      var items = (await _tmdb.nowPlayingMoviesPage()).items;
-      if (items.isEmpty) items = (await _tmdb.popularMoviesPage()).items;
-      if (!mounted || items.isEmpty) return;
-      setState(() => _featured = items[Random().nextInt(items.length)]);
+      final page = await _tmdb.popularMoviesPage();
+      if (!mounted) return;
+      setState(() => _forYou = page.items.take(6).toList());
     } catch (_) {
-      // Quiet: the rails still work without a spotlight title.
+      // The rest of the page still works without the For you grid.
     }
+  }
+
+  Future<List<MediaItem>> _fetchTab(int tab) async {
+    switch (tab) {
+      case 0:
+        final pages = await Future.wait([
+          _tmdb.popularMoviesPage(),
+          _tmdb.popularSeriesPage(),
+        ]);
+        return _interleave(pages[0].items, pages[1].items);
+      case 1:
+        final pages = await Future.wait([
+          _tmdb.nowPlayingMoviesPage(),
+          _tmdb.onTheAirSeriesPage(),
+        ]);
+        return _interleave(pages[0].items, pages[1].items);
+      case 2:
+        return (await _tmdb.popularMoviesPage()).items;
+      case 3:
+        return (await _tmdb.popularSeriesPage()).items;
+      default:
+        return (await _tmdb.onTheAirSeriesPage()).items;
+    }
+  }
+
+  List<MediaItem> _interleave(List<MediaItem> a, List<MediaItem> b) {
+    final out = <MediaItem>[];
+    for (var i = 0; i < a.length || i < b.length; i++) {
+      if (i < a.length) out.add(a[i]);
+      if (i < b.length) out.add(b[i]);
+    }
+    return out;
+  }
+
+  Future<void> _loadTab(int tab) async {
+    if (_feeds.containsKey(tab) || _loadingTabs.contains(tab)) return;
+    setState(() => _loadingTabs.add(tab));
+    try {
+      final items = await _fetchTab(tab);
+      if (!mounted) return;
+      setState(() => _feeds[tab] = items);
+    } catch (_) {
+      // Keep the spinner slot empty; tapping the tab again retries.
+    } finally {
+      if (mounted) setState(() => _loadingTabs.remove(tab));
+    }
+  }
+
+  void _selectTab(int tab) {
+    setState(() => _tab = tab);
+    _loadTab(tab);
   }
 
   void _play(MediaItem item) {
@@ -107,17 +165,65 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: Listenable.merge([_history, ScreenTime.instance]),
       builder: (context, _) {
         final entries = _history.entries;
+        final feed = _feeds[_tab];
         return SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_update case final VersionInfo update)
                 _UpdateBanner(update: update, onOpen: _openRelease),
-              if (_featured case final MediaItem featured)
-                _HeroCard(
-                  item: featured,
-                  onPlay: () => _play(featured),
-                  onMore: () => _moreInfo(featured),
+              _TabStrip(tabs: _tabs, selected: _tab, onSelect: _selectTab),
+              const SizedBox(height: 14),
+              if (feed != null && feed.isNotEmpty)
+                TrendingCarousel(items: feed, onOpen: _moreInfo)
+              else
+                SizedBox(
+                  height: 400,
+                  child: Center(
+                    child: _loadingTabs.contains(_tab)
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : TextButton(
+                            onPressed: () => _loadTab(_tab),
+                            child: const Text('Could not load titles, retry'),
+                          ),
+                  ),
+                ),
+              SectionHeader(
+                title: 'For you',
+                actionLabel: 'See all',
+                onAction: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ForYouScreen(fetch: (page) => _tmdb.popularMoviesPage(page: page)),
+                  ),
+                ),
+              ),
+              if (_forYou.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 16,
+                      crossAxisSpacing: 14,
+                      childAspectRatio: 2 / 3,
+                    ),
+                    itemCount: _forYou.length.clamp(0, 4),
+                    itemBuilder: (context, i) => MediaPoster(
+                      item: _forYou[i],
+                      showTitle: false,
+                      onTap: () => _moreInfo(_forYou[i]),
+                    ),
+                  ),
                 ),
               if (entries.isNotEmpty) ...[
                 Padding(
@@ -185,36 +291,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-              _railTitle(context, 'Popular Movies'),
-              PosterRail(fetch: (page) => _tmdb.popularMoviesPage(page: page)),
-              _railTitle(context, 'Popular Series'),
-              PosterRail(fetch: (page) => _tmdb.popularSeriesPage(page: page)),
               if (entries.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 26, 8, 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'WATCH HISTORY',
-                          style: context.appTextTheme.labelSmall?.copyWith(
-                            color: context.appAccent,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _history.clear(),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          minimumSize: const Size(0, 36),
-                        ),
-                        child: Text(
-                          'Clear all',
-                          style: TextStyle(color: context.appAccent),
-                        ),
-                      ),
-                    ],
-                  ),
+                SectionHeader(
+                  title: 'Watch history',
+                  actionLabel: 'Clear all',
+                  onAction: () => _history.clear(),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -231,9 +312,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Container(height: 1, color: AppColors.cardBorder),
                         ],
-                        Container(height: 1, color: AppColors.cardBorder),
-                        // Anchor line so last row keeps its hairline divider.
-                        const SizedBox(height: 0),
                       ],
                     ),
                   ),
@@ -250,192 +328,49 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
-
-  Widget _railTitle(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
-      child: Text(
-        title,
-        style: context.appTextTheme.headlineMedium?.copyWith(
-          color: context.appOnSurface,
-        ),
-      ),
-    );
-  }
 }
 
-/// Netflix-style spotlight banner: full-bleed backdrop, bottom gradient, and
-/// Play / More Info actions laid over the title card.
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.item, required this.onPlay, required this.onMore});
+/// Horizontal category strip at the top of the home feed.
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({
+    required this.tabs,
+    required this.selected,
+    required this.onSelect,
+  });
 
-  final MediaItem item;
-  final VoidCallback onPlay;
-  final VoidCallback onMore;
+  final List<String> tabs;
+  final int selected;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    const height = 470.0;
-    final backdrop = item.backdropPath;
     return SizedBox(
-      width: double.infinity,
-      height: height,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(
-            color: context.appSurfaceVariant,
-            child: backdrop == null || backdrop.isEmpty
-                ? _fill(context)
-                : Image.network(
-                    '${AppConfig.tmdbImageBase}$backdrop',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _fill(context),
-                  ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                stops: const [0.0, 0.55, 1.0],
-                colors: [
-                  context.appBackground,
-                  context.appBackground.withValues(alpha: 0.6),
-                  context.appBackground.withValues(alpha: 0.0),
-                ],
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: tabs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 22),
+        itemBuilder: (context, i) {
+          final active = i == selected;
+          return GestureDetector(
+            onTap: () => onSelect(i),
+            behavior: HitTestBehavior.opaque,
+            child: Center(
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 150),
+                style: context.appTextTheme.titleMedium!.copyWith(
+                  fontSize: 16,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: active
+                      ? context.appOnSurface
+                      : context.appOnSurfaceVariant,
+                ),
+                child: Text(tabs[i]),
               ),
             ),
-          ),
-          Positioned(
-            left: 20,
-            right: 20,
-            bottom: 24,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.mediaType == 'tv' ? 'SERIES' : 'MOVIE',
-                  style: context.appTextTheme.labelSmall?.copyWith(
-                    color: context.appAccent,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  item.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.appTextTheme.displayMedium?.copyWith(
-                    color: Colors.white,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        blurRadius: 12,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Icon(PhosphorIcons.star(), size: 17, color: context.appAccent),
-                    const SizedBox(width: 4),
-                    Text(
-                      item.rating.toStringAsFixed(1),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    if (item.releaseDate.isNotEmpty) ...[
-                      Text(
-                        item.releaseDate.length >= 4
-                            ? item.releaseDate.substring(0, 4)
-                            : item.releaseDate,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  item.overview,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 14,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    FilledButton.icon(
-                      onPressed: onPlay,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 26, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      icon: Icon(PhosphorIcons.play(),
-                          color: Colors.black, size: 26),
-                      label: const Text(
-                        'Play',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    FilledButton.icon(
-                      onPressed: onMore,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.35),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      icon: Icon(PhosphorIcons.info(),
-                          color: Colors.white, size: 22),
-                      label: const Text(
-                        'More Info',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _fill(BuildContext context) {
-    return Container(
-      color: context.appSurfaceVariant,
-      child: Center(
-        child: Icon(
-          PhosphorIcons.filmSlate(),
-          size: 56,
-          color: context.appOnSurfaceVariant,
-        ),
+          );
+        },
       ),
     );
   }
@@ -555,7 +490,6 @@ class _ScreenTimeCard extends StatelessWidget {
           ),
           if (sections.isNotEmpty) ...[
             const SizedBox(height: 16),
-            const Divider(height: 0, color: Colors.transparent),
             Container(height: 1, color: AppColors.cardBorder),
             const SizedBox(height: 14),
             Text(
@@ -679,17 +613,17 @@ class _SectionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: context.appAccentSoft,
-        borderRadius: BorderRadius.circular(8),
+        color: context.appSurfaceVariant,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        '$label · $minutes',
+        '$label, $minutes',
         style: context.appTextTheme.labelSmall?.copyWith(
-          color: context.appAccent,
+          color: context.appOnSurface,
           fontSize: 11,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           letterSpacing: 0.2,
         ),
       ),
@@ -721,8 +655,7 @@ class _ContinueCard extends StatelessWidget {
               height: height,
               decoration: BoxDecoration(
                 color: context.appSurface,
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                border: Border.all(color: AppColors.cardBorder),
+                borderRadius: BorderRadius.circular(14),
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
@@ -753,10 +686,10 @@ class _ContinueCard extends StatelessWidget {
                     left: 6,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 3),
+                          horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(6),
+                        color: Colors.black.withValues(alpha: 0.62),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         item.mediaType == 'tv' ? 'TV' : 'MOVIE',
@@ -776,15 +709,11 @@ class _ContinueCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.45),
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          width: 2,
-                        ),
                       ),
                       child: Icon(
-                        PhosphorIcons.play(),
+                        PhosphorIcons.play(PhosphorIconsStyle.fill),
                         color: Colors.white,
-                        size: 26,
+                        size: 22,
                       ),
                     ),
                   ),
@@ -835,7 +764,6 @@ class _HistoryTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: context.appSurface,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.cardBorder),
               ),
               clipBehavior: Clip.antiAlias,
               child: item.posterUrl.isEmpty
@@ -871,7 +799,7 @@ class _HistoryTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     '${item.mediaType == 'tv' ? 'TV' : 'MOVIE'}'
-                    '${timeAgo.isEmpty ? '' : ' · $timeAgo'}',
+                    '${timeAgo.isEmpty ? '' : ', $timeAgo'}',
                     style: context.appTextTheme.bodySmall?.copyWith(
                       color: context.appOnSurfaceVariant,
                     ),

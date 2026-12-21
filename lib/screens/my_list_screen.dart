@@ -33,8 +33,8 @@ class _MyListScreenState extends State<MyListScreen> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
               child: Text(
                 'My List',
-                style: context.appTextTheme.titleLarge?.copyWith(
-                  letterSpacing: -0.5,
+                style: context.appTextTheme.headlineMedium?.copyWith(
+                  color: context.appOnSurface,
                 ),
               ),
             ),
@@ -93,13 +93,13 @@ class _MyListScreenState extends State<MyListScreen> {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: context.appAccentSoft,
+                color: context.appSurfaceVariant,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 PhosphorIcons.heart(PhosphorIconsStyle.fill),
-                size: 30,
-                color: context.appAccent,
+                size: 28,
+                color: context.appOnSurface,
               ),
             ),
             const SizedBox(height: 14),

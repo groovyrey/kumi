@@ -53,9 +53,8 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Text(
             'Settings',
-            style: context.appTextTheme.titleLarge?.copyWith(
+            style: context.appTextTheme.headlineMedium?.copyWith(
               color: context.appOnSurface,
-              letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 4),
@@ -352,7 +351,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 34),
           Center(
             child: Text(
-              'Kumi  ·  a quiet place to watch',
+              'Kumi, a quiet place to watch',
               style: context.appTextTheme.bodyMedium,
             ),
           ),
@@ -471,7 +470,6 @@ class SettingsScreen extends StatelessWidget {
           ),
           Switch(
             value: value,
-            activeThumbColor: context.appAccent,
             onChanged: onChanged,
           ),
         ],
@@ -538,9 +536,9 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _eyebrow(BuildContext context, String label) {
     return Text(
-      label.toUpperCase(),
-      style: context.appTextTheme.labelSmall?.copyWith(
-        color: context.appAccent,
+      label,
+      style: context.appTextTheme.headlineSmall?.copyWith(
+        color: context.appOnSurface,
       ),
     );
   }
@@ -618,22 +616,9 @@ class _ResolverFieldState extends State<_ResolverField> {
           style: context.appTextTheme.bodyMedium?.copyWith(
             color: context.appOnSurface,
           ),
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             isDense: true,
-            hintText: 'https://…/api/kumi',
-            hintStyle: context.appTextTheme.bodyMedium?.copyWith(
-              color: context.appOnSurfaceVariant,
-            ),
-            filled: true,
-            fillColor: context.appSurfaceVariant.withValues(alpha: 0.4),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              borderSide: BorderSide.none,
-            ),
+            hintText: 'https://.../api/kumi',
           ),
           onChanged: (value) {
             context.read<AppState>().setResolverOverride(value);

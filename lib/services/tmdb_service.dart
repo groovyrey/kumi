@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../models/cast_member.dart';
 import '../models/genre.dart';
 import '../models/media_item.dart';
 import '../models/series_details.dart';
@@ -203,6 +204,21 @@ class TmdbService {
       if (isTrailer && key is String && key.isNotEmpty) return key;
     }
     return null;
+  }
+
+  /// Top-billed cast for a title. Returns an empty list on any failure so
+  /// the detail page simply hides the section.
+  Future<List<CastMember>> cast(int id, String mediaType, {int limit = 12}) async {
+    final path = mediaType == 'tv' ? '$_tv/$id/credits' : '$_media/$id/credits';
+    final res = await _client.get(_uri(path));
+    if (res.statusCode != 200) return const [];
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = data['cast'] as List? ?? const [];
+    return [
+      for (final entry in list.take(limit))
+        if (entry is Map)
+          CastMember.fromJson(entry.cast<String, dynamic>()),
+    ].where((member) => member.profilePath.isNotEmpty).toList();
   }
 
   // ── First-page shortcuts used by one-shot callers ────────────────────
