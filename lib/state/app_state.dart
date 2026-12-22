@@ -123,7 +123,8 @@ class AppState extends ChangeNotifier {
       'embed' => PlaybackEngine.embed,
       _ => PlaybackEngine.native,
     };
-    _hardwareDecode = prefs.getBool(_hardwareDecodeKey) ?? false;
+    // Low-power TV boxes cannot software-decode HD video smoothly.
+    _hardwareDecode = prefs.getBool(_hardwareDecodeKey) ?? kTvMode;
     _defaultSpeed =
         prefs.getDouble(_defaultSpeedKey)?.clamp(0.5, 2.0) ?? 1.0;
     _preferredSubtitle = prefs.getString(_preferredSubtitleKey) ?? '';

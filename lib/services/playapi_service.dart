@@ -103,6 +103,21 @@ class PlayapiService {
             candidate,
     ];
     candidates.sort((a, b) => b.score.compareTo(a.score));
+    if (kTvMode) {
+      // Low-power TV chips decode 720p reliably; anything higher stutters
+      // or runs out of memory. Keep the full order as a fallback.
+      final light = [
+        for (final c in candidates)
+          if (c.pixels <= 720) c,
+      ];
+      if (light.isNotEmpty) {
+        final rest = [
+          for (final c in candidates)
+            if (!light.contains(c)) c,
+        ];
+        return [...light, ...rest];
+      }
+    }
     return candidates;
   }
 
@@ -126,6 +141,8 @@ class _StreamCandidate {
   final int score;
 
   String get label => '$quality, $provider';
+
+  int get pixels => int.tryParse(quality.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
   static final _filePattern = RegExp(r'\.(mp4|mkv)(\?|$)');
 

@@ -76,6 +76,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<SubtitleInfo> _subtitles = const [];
   String? _activeSubtitleUrl;
   List<QualityOption> _qualities = const [];
+  final List<String> _diagnostics = [];
   String _currentQuality = '';
   Map<String, String> _sourceHeaders = const {};
 
@@ -282,6 +283,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       } catch (error) {
         if (!mounted) return;
         debugPrint('[player] source $provider failed: $error');
+        setState(() => _diagnostics.add('${provider.label}: $error'));
       }
     }
     if (!mounted) return;
@@ -336,6 +338,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _player = player;
         _videoController = controller;
         _mode = _PlayerMode.native;
+        _diagnostics.clear();
       });
       _lastPosition = Duration.zero;
       _positionSub?.cancel();
@@ -359,6 +362,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return true;
     } catch (error) {
       debugPrint('[player] open failed: $error');
+      setState(() => _diagnostics.add('$label: could not open the stream'));
       unawaited(errorSub.cancel());
       unawaited(player.dispose());
       return false;
@@ -1538,11 +1542,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
           Icon(PhosphorIcons.info(), size: 16, color: context.appAccent),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              _fallbackNotice,
-              style: context.appTextTheme.bodySmall?.copyWith(
-                color: Colors.white,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _fallbackNotice,
+                  style: context.appTextTheme.bodySmall?.copyWith(
+                    color: Colors.white,
+                  ),
+                ),
+                // Per-source failures, so a broken source can be reported
+                // from the TV itself.
+                for (final line in _diagnostics.take(4))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      line,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.appTextTheme.bodySmall?.copyWith(
+                        color: Colors.white54,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           IconButton(
