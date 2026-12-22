@@ -427,6 +427,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return null;
   }
 
+  /// Re-runs the native source chain after a failure, keeping the embed as
+  /// the final fallback.
+  void _retryPlayback() {
+    setState(() {
+      _nativeFailed = false;
+      _diagnostics.clear();
+      _mode = _PlayerMode.loading;
+    });
+    unawaited(_start());
+  }
+
   /// Tears down whatever is playing and starts the requested source over.
   void _switchSource(String name) {
     if (name == _currentSourceName()) return;
@@ -561,9 +572,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
 
     final controller = WebViewController.fromPlatformCreationParams(params);
+    // TV WebViews report themselves as a TV; the embed sites are tuned for a
+    // normal Android Chrome, so present one.
+    unawaited(controller.setUserAgent(AppConfig.webUserAgent));
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF000000))
+      ..setOnConsoleMessage((message) {
+        if (message.level != JavaScriptLogLevel.error) return;
+        if (!mounted) return;
+        setState(() {
+          _diagnostics.insert(0, 'web: ${message.message}');
+          if (_diagnostics.length > 6) _diagnostics.removeLast();
+        });
+      })
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
@@ -1495,6 +1517,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ),
                           ),
                         ),
+                        // TV builds surface WebView errors directly, since the
+                        // set has no usable debug console.
+                        if (kTvMode &&
+                            _mode == _PlayerMode.embed &&
+                            _diagnostics.isNotEmpty)
+                          Positioned(
+                            top: 64,
+                            left: 12,
+                            right: 12,
+                            child: IgnorePointer(
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.6),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  _diagnostics.take(3).join('\n'),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 10,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -1568,6 +1619,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                   ),
               ],
+            ),
+          ),
+          IconButton(
+            onPressed: _retryPlayback,
+            tooltip: 'Retry',
+            icon: Icon(
+              PhosphorIcons.arrowsClockwise(),
+              size: 16,
+              color: Colors.white70,
             ),
           ),
           IconButton(

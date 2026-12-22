@@ -29,11 +29,13 @@ class PlayapiService {
     int season = 1,
     int episode = 1,
   }) {
-    final path =
-        type == 'tv' ? '/api/streams/tv/$id' : '/api/streams/movie/$id';
+    final path = type == 'tv'
+        ? '/api/streams/tv/$id'
+        : '/api/streams/movie/$id';
     return Uri.parse('$baseUrl$path').replace(
-      queryParameters:
-          type == 'tv' ? {'season': '$season', 'episode': '$episode'} : null,
+      queryParameters: type == 'tv'
+          ? {'season': '$season', 'episode': '$episode'}
+          : null,
     );
   }
 
@@ -48,9 +50,11 @@ class PlayapiService {
     final http.Response response;
     try {
       response = await _client
-          .get(_uri(type: type, id: id, season: season, episode: episode),
-              headers: _headers)
-          .timeout(const Duration(seconds: 20));
+          .get(
+            _uri(type: type, id: id, season: season, episode: episode),
+            headers: _headers,
+          )
+          .timeout(const Duration(seconds: 12));
     } catch (_) {
       throw const ResolveFailure('Failed to reach YFlix.');
     }
@@ -122,8 +126,7 @@ class PlayapiService {
   }
 
   static bool isWrapperHost(String host) {
-    return host.endsWith('play4u.pages.dev') ||
-        host.endsWith('hubcloud.mov');
+    return host.endsWith('play4u.pages.dev') || host.endsWith('hubcloud.mov');
   }
 }
 
@@ -142,7 +145,8 @@ class _StreamCandidate {
 
   String get label => '$quality, $provider';
 
-  int get pixels => int.tryParse(quality.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  int get pixels =>
+      int.tryParse(quality.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
   static final _filePattern = RegExp(r'\.(mp4|mkv)(\?|$)');
 
@@ -154,8 +158,7 @@ class _StreamCandidate {
     final isHls = url.contains('.m3u8');
     if (!isHls && !_filePattern.hasMatch(url)) return null;
     final quality = entry['quality'] as String? ?? 'auto';
-    final pixels =
-        int.tryParse(quality.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final pixels = int.tryParse(quality.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
     // Some providers expose short preview playlists; only prefer them when
     // nothing else is playable.
     final isPreview = url.toLowerCase().contains('preview');
