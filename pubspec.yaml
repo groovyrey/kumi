@@ -1,7 +1,7 @@
 name: kumi
 description: "Kumi - a streaming app for movies and TV, powered by TMDb."
 publish_to: 'none'
-version: 1.5.6+20
+version: 1.5.7+21
 
 environment:
   sdk: ^3.8.1

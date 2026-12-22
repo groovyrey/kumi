@@ -78,6 +78,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<QualityOption> _qualities = const [];
   final List<String> _diagnostics = [];
   String _webViewUa = '';
+  ResolvedSource? _lastSource;
   String _currentQuality = '';
   Map<String, String> _sourceHeaders = const {};
 
@@ -274,6 +275,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 quality: _quality,
               );
         if (!mounted) return;
+        _lastSource = source;
         final started = await _playNative(
           source,
           provider.name,
@@ -551,7 +553,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _fallbackToEmbed({String? notice}) {
     if (!mounted) return;
-    final controller = _buildController(_embedUrl());
+    // A plain HTML video page is far lighter than the full embed site and
+    // still works on old WebViews (the TV ships Chromium 83), so it is tried
+    // first whenever a stream URL was resolved.
+    final source = _lastSource;
+    final controller = source != null
+        ? _buildVideoController(source)
+        : _buildController(_embedUrl());
     setState(() {
       _web = controller;
       _mode = _PlayerMode.embed;
@@ -561,7 +569,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _scheduleHide();
   }
 
-  WebViewController _buildController(String url) {
+  /// Minimal HTML5 player for an already resolved stream. The page is loaded
+  /// under the provider origin so the media CDN sees the expected Referer.
+  WebViewController _buildVideoController(ResolvedSource source) {
+    final controller = _newController();
+    final html = '''
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:#000">
+<video id="v" playsinline autoplay controls
+  style="width:100vw;height:100vh;object-fit:contain;background:#000"
+  src="${source.playUrl.replaceAll('"', '&quot;')}"></video>
+<script>
+  var v = document.getElementById('v');
+  v.addEventListener('error', function () {
+    KumiError.postMessage('video error ' + (v.error ? v.error.code : '?') + ' ' + v.currentSrc.slice(0, 120));
+  });
+</script>
+</body></html>''';
+    controller
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'KumiError',
+        onMessageReceived: (message) {
+          if (!mounted) return;
+          setState(() => _diagnostics.insert(0, 'video: ${message.message}'));
+        },
+      )
+      ..loadHtmlString(html, baseUrl: 'https://yflix.in/');
+    return controller;
+  }
+
+  WebViewController _newController() {
     late final PlatformWebViewControllerCreationParams params;
     if (WebViewPlatform.instance is WebKitWebViewPlatform) {
       params = WebKitWebViewControllerCreationParams(
@@ -571,8 +610,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } else {
       params = const PlatformWebViewControllerCreationParams();
     }
+    return WebViewController.fromPlatformCreationParams(params);
+  }
 
-    final controller = WebViewController.fromPlatformCreationParams(params);
+  WebViewController _buildController(String url) {
+    final controller = _newController();
     // Record the real engine first (shown on TV diagnostics), then present a
     // normal Android Chrome: TV WebViews identify themselves as a TV and the
     // embed sites are tuned for Chrome.
