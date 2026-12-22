@@ -78,7 +78,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<QualityOption> _qualities = const [];
   final List<String> _diagnostics = [];
   String _webViewUa = '';
-  ResolvedSource? _lastSource;
+  final List<ResolvedSource> _resolvedSources = [];
   String _currentQuality = '';
   Map<String, String> _sourceHeaders = const {};
 
@@ -245,6 +245,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Rebuilds the native provider queue with [preferred] first and runs it.
   /// Also used when the user switches source mid-playback.
   Future<void> _startWithPreferred(String? preferred) async {
+    _resolvedSources.clear();
     _providers = [
       for (final p in NativeSources.providers)
         if (p.name == preferred) p,
@@ -275,7 +276,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 quality: _quality,
               );
         if (!mounted) return;
-        _lastSource = source;
+        _resolvedSources.add(source);
         final started = await _playNative(
           source,
           provider.name,
@@ -556,7 +557,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // A plain HTML video page is far lighter than the full embed site and
     // still works on old WebViews (the TV ships Chromium 83), so it is tried
     // first whenever a stream URL was resolved.
-    final source = _lastSource;
+    final source = _firstPlayableSource();
     final controller = source != null
         ? _buildVideoController(source)
         : _buildController(_embedUrl());
@@ -567,6 +568,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _fallbackNotice = notice ?? '';
     });
     _scheduleHide();
+  }
+
+  /// True when a resolved URL points at media rather than a web page. Some
+  /// providers return HTML landing pages, which can never play in a video tag.
+  static bool _looksPlayable(String url) {
+    final lower = url.toLowerCase();
+    if (lower.contains('fzmovies')) return false;
+    return lower.contains('.m3u8') ||
+        RegExp(r'\.(mp4|mkv|webm)(\?|$)').hasMatch(lower) ||
+        lower.contains('/manifest') ||
+        lower.contains('.mpd');
+  }
+
+  /// Best resolved source for the HTML5 fallback: the first that is real
+  /// media, in provider order (YFlix first).
+  ResolvedSource? _firstPlayableSource() {
+    for (final source in _resolvedSources) {
+      if (_looksPlayable(source.playUrl)) return source;
+    }
+    return _resolvedSources.isEmpty ? null : _resolvedSources.first;
   }
 
   /// Minimal HTML5 player for an already resolved stream. The page is loaded
