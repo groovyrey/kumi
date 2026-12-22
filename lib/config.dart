@@ -1,13 +1,23 @@
+/// True for the TV build (`--dart-define=KUMI_TV=true`): remote-first
+/// navigation, lighter images and fewer heavy sections.
+const bool kTvMode = bool.fromEnvironment('KUMI_TV');
+
 class AppConfig {
   AppConfig._();
 
   static const tmdbApiKey = '3fd2be6f0c70a2a598f084ddfb75487c';
   static const tmdbBaseUrl = 'https://api.themoviedb.org/3';
-  static const tmdbImageBase = 'https://image.tmdb.org/t/p/w500';
+
+  /// TVs get smaller images: less network, less decode memory, which matters
+  /// on 1 GB devices.
+  static String get tmdbImageBase => kTvMode
+      ? 'https://image.tmdb.org/t/p/w342'
+      : 'https://image.tmdb.org/t/p/w500';
 
   /// Resolver/proxy worker that returns native playable (MP4 / HLS) URLs for
   /// the direct-file providers. See worker8652 `/api/kumi/resolve`.
-  static const resolverBase = 'https://worker8652.appleflux.workers.dev/api/kumi';
+  static const resolverBase =
+      'https://worker8652.appleflux.workers.dev/api/kumi';
 
   /// Optional user-supplied resolver base set from Settings; when non-empty it
   /// shadows [resolverBase]. Kept in [AppState], mutated before resolve calls.
@@ -32,8 +42,9 @@ class NativeSources {
     'vidlove': '111Movies',
   };
 
-  static List<({String name, String label})> get providers =>
-      [for (final n in providerNames) (name: n, label: providerLabels[n]!)];
+  static List<({String name, String label})> get providers => [
+    for (final n in providerNames) (name: n, label: providerLabels[n]!),
+  ];
 }
 
 /// Embed/web sources. These are played inside the WebView with the ad layer
@@ -43,17 +54,24 @@ class EmbedSources {
   EmbedSources._();
 
   static final List<
-      (String name, String Function({
+    (
+      String name,
+      String Function({
         required int id,
         required String media,
         int season,
         int episode,
-      }))>
-      sources = [
-    ('CineSrc', ({required id, required media, season = 1, episode = 1}) {
-      final kind = media == 'tvplay' ? 'tv' : 'movie';
-      final base = 'https://cinesrc.st/embed/$kind/$id';
-      return media == 'tvplay' ? '$base/$season/$episode' : base;
-    }),
+      }),
+    )
+  >
+  sources = [
+    (
+      'CineSrc',
+      ({required id, required media, season = 1, episode = 1}) {
+        final kind = media == 'tvplay' ? 'tv' : 'movie';
+        final base = 'https://cinesrc.st/embed/$kind/$id';
+        return media == 'tvplay' ? '$base/$season/$episode' : base;
+      },
+    ),
   ];
 }

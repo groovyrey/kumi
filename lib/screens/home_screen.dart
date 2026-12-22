@@ -3,6 +3,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config.dart';
 import '../models/media_item.dart';
 import '../services/screen_time.dart';
 import '../services/tmdb_service.dart';
@@ -10,6 +11,7 @@ import '../services/version_checker.dart';
 import '../services/watch_history.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/focus_ring.dart';
 import '../widgets/media_poster.dart';
 import '../widgets/section_header.dart';
 import '../widgets/trending_carousel.dart';
@@ -198,8 +200,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 onAction: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        ForYouScreen(fetch: (page) => _tmdb.popularMoviesPage(page: page)),
+                    builder: (_) => ForYouScreen(
+                      fetch: (page) => _tmdb.popularMoviesPage(page: page),
+                    ),
                   ),
                 ),
               ),
@@ -212,11 +215,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: EdgeInsets.zero,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 16,
-                      crossAxisSpacing: 14,
-                      childAspectRatio: 2 / 3,
-                    ),
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 14,
+                          childAspectRatio: 2 / 3,
+                        ),
                     itemCount: _forYou.length.clamp(0, 4),
                     itemBuilder: (context, i) => MediaPoster(
                       item: _forYou[i],
@@ -291,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-              if (entries.isNotEmpty) ...[
+              if (entries.isNotEmpty && !kTvMode) ...[
                 SectionHeader(
                   title: 'Watch history',
                   actionLabel: 'Clear all',
@@ -317,10 +320,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
-                child: _ScreenTimeCard(),
-              ),
+              if (!kTvMode)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+                  child: _ScreenTimeCard(),
+                ),
               const SizedBox(height: 28),
             ],
           ),
@@ -353,23 +357,26 @@ class _TabStrip extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 22),
         itemBuilder: (context, i) {
           final active = i == selected;
-          return GestureDetector(
-            onTap: () => onSelect(i),
-            behavior: HitTestBehavior.opaque,
-            child: Center(
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 150),
-                style: context.appTextTheme.titleMedium!.copyWith(
-                  fontSize: 16,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                  color: active
-                      ? context.appOnSurface
-                      : context.appOnSurfaceVariant,
-                ),
-                child: Text(tabs[i]),
+          final label = Center(
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 150),
+              style: context.appTextTheme.titleMedium!.copyWith(
+                fontSize: 16,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active
+                    ? context.appOnSurface
+                    : context.appOnSurfaceVariant,
               ),
+              child: Text(tabs[i]),
             ),
           );
+          return kTvMode
+              ? FocusRing(radius: 999, onTap: () => onSelect(i), child: label)
+              : GestureDetector(
+                  onTap: () => onSelect(i),
+                  behavior: HitTestBehavior.opaque,
+                  child: label,
+                );
         },
       ),
     );
@@ -391,17 +398,11 @@ class _UpdateBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.appAccentSoft,
         borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(
-          color: context.appAccent.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: context.appAccent.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
-          Icon(
-            PhosphorIcons.megaphone(),
-            size: 20,
-            color: context.appAccent,
-          ),
+          Icon(PhosphorIcons.megaphone(), size: 20, color: context.appAccent),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -431,10 +432,9 @@ class _ScreenTimeCard extends StatelessWidget {
     final total = week.fold<int>(0, (sum, day) => sum + day.$2);
     final average = total ~/ 7;
     final maxDay = week.fold<int>(1, (max, day) => day.$2 > max ? day.$2 : max);
-    final sections = screenTime.sections.entries
-        .where((e) => e.value > 0)
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final sections =
+        screenTime.sections.entries.where((e) => e.value > 0).toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
     final now = DateTime.now();
 
     return SurfaceCard(
@@ -443,11 +443,7 @@ class _ScreenTimeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                PhosphorIcons.timer(),
-                size: 20,
-                color: context.appAccent,
-              ),
+              Icon(PhosphorIcons.timer(), size: 20, color: context.appAccent),
               const SizedBox(width: 8),
               Text(
                 'Screen time',
@@ -479,7 +475,8 @@ class _ScreenTimeCard extends StatelessWidget {
                     child: _DayBar(
                       seconds: seconds,
                       max: maxDay,
-                      isToday: day.year == now.year &&
+                      isToday:
+                          day.year == now.year &&
                           day.month == now.month &&
                           day.day == now.day,
                       label: _weekdayLetter(day),
@@ -573,9 +570,7 @@ class _DayBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ratio = max <= 0
-        ? 0.04
-        : (seconds / max).clamp(0.04, 1.0).toDouble();
+    final ratio = max <= 0 ? 0.04 : (seconds / max).clamp(0.04, 1.0).toDouble();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -583,9 +578,7 @@ class _DayBar extends StatelessWidget {
           height: 4 + 40 * ratio,
           decoration: BoxDecoration(
             color: isToday ? context.appAccent : context.appAccentSoft,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(4),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
           ),
         ),
         const SizedBox(height: 6),
@@ -593,9 +586,7 @@ class _DayBar extends StatelessWidget {
           label,
           style: context.appTextTheme.labelSmall?.copyWith(
             fontSize: 10,
-            color: isToday
-                ? context.appAccent
-                : context.appOnSurfaceVariant,
+            color: isToday ? context.appAccent : context.appOnSurfaceVariant,
             fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
@@ -643,96 +634,98 @@ class _ContinueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final height = width * 1.4;
     final item = entry.item;
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: width,
-              height: height,
-              decoration: BoxDecoration(
-                color: context.appSurface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (item.posterUrl.isEmpty)
-                    Center(
+    final card = SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: width,
+            height: height,
+            decoration: BoxDecoration(
+              color: context.appSurface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (item.posterUrl.isEmpty)
+                  Center(
+                    child: Icon(
+                      PhosphorIcons.filmSlate(),
+                      size: 30,
+                      color: context.appOnSurfaceVariant,
+                    ),
+                  )
+                else
+                  Image.network(
+                    item.posterUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Center(
                       child: Icon(
                         PhosphorIcons.filmSlate(),
                         size: 30,
                         color: context.appOnSurfaceVariant,
                       ),
-                    )
-                  else
-                    Image.network(
-                      item.posterUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Center(
-                        child: Icon(
-                          PhosphorIcons.filmSlate(),
-                          size: 30,
-                          color: context.appOnSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.62),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        item.mediaType == 'tv' ? 'TV' : 'MOVIE',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
                     ),
                   ),
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        PhosphorIcons.play(PhosphorIconsStyle.fill),
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.62),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      item.mediaType == 'tv' ? 'TV' : 'MOVIE',
+                      style: const TextStyle(
                         color: Colors.white,
-                        size: 22,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      PhosphorIcons.play(PhosphorIconsStyle.fill),
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.appTextTheme.bodyMedium?.copyWith(
-                color: context.appOnSurface,
-              ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.appTextTheme.bodyMedium?.copyWith(
+              color: context.appOnSurface,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+    return kTvMode
+        ? FocusRing(onTap: onTap, child: card)
+        : GestureDetector(onTap: onTap, child: card);
   }
 }
 

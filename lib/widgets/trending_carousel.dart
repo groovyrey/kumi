@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../config.dart';
 import '../models/genre.dart';
 import '../models/media_item.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import 'focus_ring.dart';
 import 'info_chip.dart';
 
 /// Center-focused poster carousel with the selected title's year, name,
@@ -26,8 +28,10 @@ class TrendingCarousel extends StatefulWidget {
 class _TrendingCarouselState extends State<TrendingCarousel> {
   static const _dots = 5;
 
-  final PageController _controller =
-      PageController(viewportFraction: 0.6, initialPage: 0);
+  final PageController _controller = PageController(
+    viewportFraction: 0.6,
+    initialPage: 0,
+  );
   int _index = 0;
 
   @override
@@ -65,10 +69,14 @@ class _TrendingCarouselState extends State<TrendingCarousel> {
             itemCount: items.length,
             onPageChanged: (i) => setState(() => _index = i),
             itemBuilder: (context, i) {
+              if (kTvMode) {
+                return _card(context, i);
+              }
               return AnimatedBuilder(
                 animation: _controller,
                 builder: (context, child) {
-                  final page = _controller.hasClients &&
+                  final page =
+                      _controller.hasClients &&
                           _controller.position.haveDimensions
                       ? _controller.page ?? _index.toDouble()
                       : _index.toDouble();
@@ -80,34 +88,7 @@ class _TrendingCarouselState extends State<TrendingCarousel> {
                     child: Opacity(opacity: opacity, child: child),
                   );
                 },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: GestureDetector(
-                    onTap: i == _index
-                        ? () => widget.onOpen(items[i])
-                        : () => _controller.animateToPage(
-                              i,
-                              duration: const Duration(milliseconds: 320),
-                              curve: Curves.easeOutCubic,
-                            ),
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: 2 / 3,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: items[i].posterUrl.isEmpty
-                              ? _placeholder(context)
-                              : Image.network(
-                                  items[i].posterUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
-                                      _placeholder(context),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: _card(context, i),
               );
             },
           ),
@@ -165,6 +146,40 @@ class _TrendingCarouselState extends State<TrendingCarousel> {
           ],
         ),
       ],
+    );
+  }
+
+  /// One poster in the carousel, focusable with a TV remote.
+  Widget _card(BuildContext context, int i) {
+    final items = widget.items;
+    void tap() => i == _index
+        ? widget.onOpen(items[i])
+        : _controller.animateToPage(
+            i,
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+          );
+    final poster = Center(
+      child: AspectRatio(
+        aspectRatio: 2 / 3,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: items[i].posterUrl.isEmpty
+              ? _placeholder(context)
+              : Image.network(
+                  items[i].posterUrl,
+                  fit: BoxFit.cover,
+                  cacheWidth: kTvMode ? 342 : null,
+                  errorBuilder: (_, __, ___) => _placeholder(context),
+                ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: kTvMode
+          ? FocusRing(radius: 20, onTap: tap, child: poster)
+          : GestureDetector(onTap: tap, child: poster),
     );
   }
 

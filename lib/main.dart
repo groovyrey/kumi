@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 
+import 'config.dart';
 import 'screens/app_shell.dart';
+import 'screens/tv_shell.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/kumi_mark.dart';
@@ -11,6 +13,12 @@ import 'widgets/kumi_mark.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  if (kTvMode) {
+    // 1 GB TV boxes: keep decoded images small so the player keeps headroom.
+    PaintingBinding.instance.imageCache
+      ..maximumSize = 120
+      ..maximumSizeBytes = 64 << 20;
+  }
   runApp(const KumiApp());
 }
 
@@ -26,19 +34,21 @@ class KumiApp extends StatelessWidget {
           final brightness = state.themeMode == ThemeMode.system
               ? WidgetsBinding.instance.platformDispatcher.platformBrightness
               : state.themeMode == ThemeMode.dark
-                  ? Brightness.dark
-                  : Brightness.light;
+              ? Brightness.dark
+              : Brightness.light;
           AppColors.setThemeBrightness(brightness);
           AppColors.setAccent(state.accent);
-          SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-            systemNavigationBarIconBrightness: brightness == Brightness.dark
-                ? Brightness.light
-                : Brightness.dark,
-            statusBarIconBrightness: brightness == Brightness.dark
-                ? Brightness.light
-                : Brightness.dark,
-            statusBarBrightness: brightness,
-          ));
+          SystemChrome.setSystemUIOverlayStyle(
+            SystemUiOverlayStyle(
+              systemNavigationBarIconBrightness: brightness == Brightness.dark
+                  ? Brightness.light
+                  : Brightness.dark,
+              statusBarIconBrightness: brightness == Brightness.dark
+                  ? Brightness.light
+                  : Brightness.dark,
+              statusBarBrightness: brightness,
+            ),
+          );
 
           return MaterialApp(
             title: 'Kumi',
@@ -67,7 +77,7 @@ class _SplashGateState extends State<SplashGate> {
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 1800), () {
+    Future<void>.delayed(Duration(milliseconds: kTvMode ? 500 : 1800), () {
       if (mounted) {
         setState(() => _showSplash = false);
       }
@@ -82,6 +92,8 @@ class _SplashGateState extends State<SplashGate> {
       switchOutCurve: Curves.easeIn,
       child: _showSplash
           ? const SplashScreen(key: ValueKey('splash'))
+          : kTvMode
+          ? const TvShell(key: ValueKey('tv-shell'))
           : const AppShell(key: ValueKey('shell')),
     );
   }
@@ -107,9 +119,10 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..forward();
-    _scale = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.elasticOut),
-    );
+    _scale = Tween<double>(
+      begin: 0.6,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
     _fade = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(
         parent: _controller,

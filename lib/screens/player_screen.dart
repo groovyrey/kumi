@@ -233,7 +233,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _fallbackToEmbed();
       return;
     }
-    final preferred = widget.preferredProvider ??
+    final preferred =
+        widget.preferredProvider ??
         (_sourceOrder == SourceOrder.auto ? null : _sourceOrder.name);
     await _startWithPreferred(preferred);
   }
@@ -271,7 +272,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 quality: _quality,
               );
         if (!mounted) return;
-        final started = await _playNative(source, provider.name, provider.label);
+        final started = await _playNative(
+          source,
+          provider.name,
+          provider.label,
+        );
         if (!mounted) return;
         if (started) return;
       } catch (error) {
@@ -287,7 +292,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Starts native playback; returns true when the media actually opened.
-  Future<bool> _playNative(ResolvedSource source, String name, String label) async {
+  Future<bool> _playNative(
+    ResolvedSource source,
+    String name,
+    String label,
+  ) async {
     final player = Player();
     final controller = VideoController(
       player,
@@ -310,16 +319,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _subtitles = source.subtitles;
       _activeSubtitleUrl = null;
       _qualities = source.qualities;
-      _currentQuality =
-          source.qualities.isNotEmpty ? source.qualities.first.label : source.quality;
+      _currentQuality = source.qualities.isNotEmpty
+          ? source.qualities.first.label
+          : source.quality;
       _sourceHeaders = source.headers;
       _nativeFailed = false;
     });
     try {
-      await player.open(Media(
-        source.playUrl,
-        httpHeaders: source.headers,
-      ));
+      await player.open(Media(source.playUrl, httpHeaders: source.headers));
       if (!mounted) {
         unawaited(errorSub.cancel());
         unawaited(player.dispose());
@@ -335,12 +342,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _positionSub = player.stream.position.listen(_onNativePosition);
       _completedSub?.cancel();
       _completedSub = player.stream.completed.listen((_) {
-        unawaited(WatchHistory.instance.clearProgress(
-          widget.id,
-          _type,
-          season: widget.season,
-          episode: widget.episode,
-        ));
+        unawaited(
+          WatchHistory.instance.clearProgress(
+            widget.id,
+            _type,
+            season: widget.season,
+            episode: widget.episode,
+          ),
+        );
       });
       if (_resumePosition != null) unawaited(_seekAfterOpen(player));
       if (_defaultRate != 1.0) unawaited(player.setRate(_defaultRate));
@@ -379,13 +388,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (match == null) return;
     final found = match;
     setState(() => _activeSubtitleUrl = found.url);
-    unawaited(player.setSubtitleTrack(
-      SubtitleTrack.uri(
-        found.url,
-        title: found.label,
-        language: found.label,
+    unawaited(
+      player.setSubtitleTrack(
+        SubtitleTrack.uri(found.url, title: found.label, language: found.label),
       ),
-    ));
+    );
   }
 
   /// Tears down the failed native player and tries the next provider, so a
@@ -505,8 +512,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ),
                         ),
                         trailing: item.current
-                            ? Icon(PhosphorIcons.check(),
-                                color: context.appAccent)
+                            ? Icon(
+                                PhosphorIcons.check(),
+                                color: context.appAccent,
+                              )
                             : null,
                         onTap: () {
                           Navigator.pop(sheetContext);
@@ -531,8 +540,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _web = controller;
       _mode = _PlayerMode.embed;
       _nativeFailed = notice != null;
-      _fallbackNotice =
-          notice ?? '';
+      _fallbackNotice = notice ?? '';
     });
     _scheduleHide();
   }
@@ -742,8 +750,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ? const SizedBox.shrink()
             : Align(
                 key: ValueKey(_seekEffectId),
-                alignment:
-                    forward ? Alignment.centerRight : Alignment.centerLeft,
+                alignment: forward
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 56),
                   child: Container(
@@ -828,7 +837,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               tooltip: volume > 0 ? 'Mute' : 'Unmute',
-              onPressed: () => unawaited(player.setVolume(volume > 0 ? 0 : 100)),
+              onPressed: () =>
+                  unawaited(player.setVolume(volume > 0 ? 0 : 100)),
               icon: Icon(
                 volume == 0
                     ? PhosphorIcons.speakerSlash()
@@ -842,8 +852,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: 2,
-                  thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 5),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 5,
+                  ),
                   overlayShape: SliderComponentShape.noOverlay,
                   activeTrackColor: Colors.white,
                   inactiveTrackColor: Colors.white24,
@@ -874,7 +885,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final value = snap.data ?? Duration.zero;
         return Text(
           _fmtTime(value),
-          style: context.appTextTheme.bodySmall?.copyWith(color: Colors.white70),
+          style: context.appTextTheme.bodySmall?.copyWith(
+            color: Colors.white70,
+          ),
         );
       },
     );
@@ -895,10 +908,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ? duration.inMilliseconds.toDouble()
                 : 1.0;
             final drag = _dragSeconds;
-            final value = (drag != null
-                    ? drag * 1000
-                    : (snapPos.data ?? Duration.zero).inMilliseconds.toDouble())
-                .clamp(0.0, max);
+            final value =
+                (drag != null
+                        ? drag * 1000
+                        : (snapPos.data ?? Duration.zero).inMilliseconds
+                              .toDouble())
+                    .clamp(0.0, max);
             final fraction = (value / max).clamp(0.0, 1.0);
             return LayoutBuilder(
               builder: (context, constraints) {
@@ -1084,8 +1099,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ),
                         ),
                         trailing: option.label == _currentQuality
-                            ? Icon(PhosphorIcons.check(),
-                                color: context.appOnSurface)
+                            ? Icon(
+                                PhosphorIcons.check(),
+                                color: context.appOnSurface,
+                              )
                             : null,
                         onTap: () {
                           Navigator.pop(sheetContext);
@@ -1141,8 +1158,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final tracks = snap.data ?? player.state.tracks;
         // Ignore the 'auto'/'no' placeholders; only show when several real
         // audio tracks are available to switch between.
-        final realAudio = tracks.audio
-            .where((a) => a.id != 'auto' && a.id != 'no');
+        final realAudio = tracks.audio.where(
+          (a) => a.id != 'auto' && a.id != 'no',
+        );
         if (realAudio.length < 2) return const SizedBox.shrink();
         return InkWell(
           onTap: () => _showAudioSheet(context, player),
@@ -1165,8 +1183,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _showSubtitleSheet(BuildContext context, Player player) {
     final items = <({bool isOff, String label, SubtitleInfo? sub})>[
       (isOff: true, label: 'Off', sub: null),
-      for (final s in _subtitles)
-        (isOff: false, label: s.label, sub: s),
+      for (final s in _subtitles) (isOff: false, label: s.label, sub: s),
     ];
     showModalBottomSheet<void>(
       context: context,
@@ -1211,29 +1228,36 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ),
                         ),
                         trailing: _activeSubtitleUrl == null && item.isOff
-                            ? Icon(PhosphorIcons.check(),
-                                color: context.appAccent)
+                            ? Icon(
+                                PhosphorIcons.check(),
+                                color: context.appAccent,
+                              )
                             : (item.sub != null &&
-                                    item.sub!.url == _activeSubtitleUrl)
-                                ? Icon(PhosphorIcons.check(),
-                                    color: context.appAccent)
-                                : null,
+                                  item.sub!.url == _activeSubtitleUrl)
+                            ? Icon(
+                                PhosphorIcons.check(),
+                                color: context.appAccent,
+                              )
+                            : null,
                         onTap: () {
                           Navigator.pop(sheetContext);
                           final sub = item.sub;
                           if (sub == null) {
                             setState(() => _activeSubtitleUrl = null);
                             unawaited(
-                                player.setSubtitleTrack(SubtitleTrack.no()));
+                              player.setSubtitleTrack(SubtitleTrack.no()),
+                            );
                           } else {
                             setState(() => _activeSubtitleUrl = sub.url);
-                            unawaited(player.setSubtitleTrack(
-                              SubtitleTrack.uri(
-                                sub.url,
-                                title: sub.label,
-                                language: sub.label,
+                            unawaited(
+                              player.setSubtitleTrack(
+                                SubtitleTrack.uri(
+                                  sub.url,
+                                  title: sub.label,
+                                  language: sub.label,
+                                ),
                               ),
-                            ));
+                            );
                           }
                         },
                       ),
@@ -1302,13 +1326,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 title: Text(
                                   _audioLabel(audio),
                                   style: context.appTextTheme.bodyMedium
-                                      ?.copyWith(
-                                    color: context.appOnSurface,
-                                  ),
+                                      ?.copyWith(color: context.appOnSurface),
                                 ),
                                 trailing: audio.id == selectedId
-                                    ? Icon(PhosphorIcons.check(),
-                                        color: context.appAccent)
+                                    ? Icon(
+                                        PhosphorIcons.check(),
+                                        color: context.appAccent,
+                                      )
                                     : null,
                                 onTap: () {
                                   Navigator.pop(sheetContext);
@@ -1370,80 +1394,106 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _toggleControls,
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0B0B10),
-        body: SafeArea(
-          child: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF0B0B10), Color(0xFF1C1C2B)],
-              ),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(_framed ? 10 : 0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(_framed ? 24 : 0),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onDoubleTapDown: (details) {
-                          final player = _player;
-                          if (_mode != _PlayerMode.native || player == null) {
-                            return;
-                          }
-                          final forward = details.localPosition.dx >
-                              MediaQuery.sizeOf(context).width / 2;
-                          _hideTimer?.cancel();
-                          _seekBy(player, forward ? 10 : -10);
-                          _showSeekEffect(forward: forward);
-                          _scheduleHide();
-                        },
-                        onDoubleTap: () {},
-                        child: _buildPlayerArea(),
-                      ),
-                    ),
-                    Positioned.fill(child: _seekEffectOverlay()),
-                    if (_nativeFailed)
-                      Positioned(
-                        top: 10,
-                        left: 12,
-                        right: 12,
-                        child: _fallbackBanner(context),
-                      ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        ignoring: !_controlsVisible,
-                        child: AnimatedOpacity(
-                          opacity: _controlsVisible ? 1 : 0,
-                          duration: const Duration(milliseconds: 200),
-                          child: _topBar(context),
+    final player = _player;
+    return CallbackShortcuts(
+      bindings: {
+        // Hardware keys from TV remotes act on the native player.
+        const SingleActivator(LogicalKeyboardKey.mediaPlayPause): () {
+          if (player != null) unawaited(player.playOrPause());
+        },
+        const SingleActivator(LogicalKeyboardKey.mediaFastForward): () {
+          if (player != null) {
+            _seekBy(player, 10);
+            _showSeekEffect(forward: true);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.mediaRewind): () {
+          if (player != null) {
+            _seekBy(player, -10);
+            _showSeekEffect(forward: false);
+          }
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggleControls,
+          child: Scaffold(
+            backgroundColor: const Color(0xFF0B0B10),
+            body: SafeArea(
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF0B0B10), Color(0xFF1C1C2B)],
+                  ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(_framed ? 10 : 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(_framed ? 24 : 0),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onDoubleTapDown: (details) {
+                              final player = _player;
+                              if (_mode != _PlayerMode.native ||
+                                  player == null) {
+                                return;
+                              }
+                              final forward =
+                                  details.localPosition.dx >
+                                  MediaQuery.sizeOf(context).width / 2;
+                              _hideTimer?.cancel();
+                              _seekBy(player, forward ? 10 : -10);
+                              _showSeekEffect(forward: forward);
+                              _scheduleHide();
+                            },
+                            onDoubleTap: () {},
+                            child: _buildPlayerArea(),
+                          ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        ignoring: !_controlsVisible,
-                        child: AnimatedOpacity(
-                          opacity: _controlsVisible ? 1 : 0,
-                          duration: const Duration(milliseconds: 200),
-                          child: _bottomControls(context),
+                        Positioned.fill(child: _seekEffectOverlay()),
+                        if (_nativeFailed)
+                          Positioned(
+                            top: 10,
+                            left: 12,
+                            right: 12,
+                            child: _fallbackBanner(context),
+                          ),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: IgnorePointer(
+                            ignoring: !_controlsVisible,
+                            child: AnimatedOpacity(
+                              opacity: _controlsVisible ? 1 : 0,
+                              duration: const Duration(milliseconds: 200),
+                              child: _topBar(context),
+                            ),
+                          ),
                         ),
-                      ),
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: IgnorePointer(
+                            ignoring: !_controlsVisible,
+                            child: AnimatedOpacity(
+                              opacity: _controlsVisible ? 1 : 0,
+                              duration: const Duration(milliseconds: 200),
+                              child: _bottomControls(context),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -1518,10 +1568,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.55),
-            Colors.transparent,
-          ],
+          colors: [Colors.black.withValues(alpha: 0.55), Colors.transparent],
         ),
       ),
       padding: const EdgeInsets.fromLTRB(6, 6, 12, 32),
@@ -1530,7 +1577,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
           IconButton(
             onPressed: () => Navigator.pop(context),
             tooltip: 'Back',
-            icon: Icon(PhosphorIcons.caretLeft(), color: Colors.white, size: 26),
+            icon: Icon(
+              PhosphorIcons.caretLeft(),
+              color: Colors.white,
+              size: 26,
+            ),
           ),
           const SizedBox(width: 2),
           Expanded(
@@ -1564,4 +1615,5 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 }
+
 enum _PlayerMode { loading, native, embed }

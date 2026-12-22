@@ -78,6 +78,18 @@ jobs:
               "build/app/outputs/flutter-apk/Kumi-${VERSION_CLEAN}-armv7.apk"
           fi
 
+      - name: Build TV APK (remote-first UI)
+        run: |
+          flutter build apk --release --split-per-abi --dart-define=KUMI_TV=true
+          VERSION=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}')
+          VERSION_CLEAN=${VERSION%+*}
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "build/app/outputs/flutter-apk/Kumi-TV-${VERSION_CLEAN}-arm64.apk"
+          if [ -f build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ]; then
+            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+              "build/app/outputs/flutter-apk/Kumi-TV-${VERSION_CLEAN}-armv7.apk"
+          fi
+
       - name: Determine version
         id: version
         run: |
@@ -103,9 +115,16 @@ jobs:
             `armv7` for 32-bit devices such as older smart TVs. Install the
             one that matches the device ABI. Release-signed, so it installs
             over any previous Kumi build.
+
+            The `Kumi-TV-*` APKs are the same app built with
+            `--dart-define=KUMI_TV=true`: a remote-first interface with a
+            focusable side rail, lighter images, no blur effects and no
+            looping trailer, made for low-memory Android TV boxes.
           files: |
             build/app/outputs/flutter-apk/Kumi-${{ steps.version.outputs.version_clean }}-arm64.apk
             build/app/outputs/flutter-apk/Kumi-${{ steps.version.outputs.version_clean }}-armv7.apk
+            build/app/outputs/flutter-apk/Kumi-TV-${{ steps.version.outputs.version_clean }}-arm64.apk
+            build/app/outputs/flutter-apk/Kumi-TV-${{ steps.version.outputs.version_clean }}-armv7.apk
           generate_release_notes: true
 
       - name: Prepare beta APK filename

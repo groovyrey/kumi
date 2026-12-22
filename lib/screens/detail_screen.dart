@@ -184,7 +184,10 @@ class _DetailScreenState extends State<DetailScreen> {
                     children: [
                       Container(
                         color: context.appSurfaceVariant,
-                        child: _trailerKey != null
+                        // TV boxes skip the looping trailer WebView: it is
+                        // the heaviest widget in the app and stutters on
+                        // low-memory devices.
+                        child: _trailerKey != null && !kTvMode
                             ? _TrailerBackground(videoKey: _trailerKey!)
                             : _backdrop(context),
                       ),

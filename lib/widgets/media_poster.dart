@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../config.dart';
 import '../models/media_item.dart';
 import '../services/favorites.dart';
 import '../theme/app_theme.dart';
+import 'focus_ring.dart';
 
 /// Rounded poster card. When [width] is null it fills the parent width, so the
 /// same widget works inside rails and inside grid cells.
@@ -45,6 +47,7 @@ class MediaPoster extends StatelessWidget {
                 : Image.network(
                     item.posterUrl,
                     fit: BoxFit.cover,
+                    cacheWidth: kTvMode ? 342 : null,
                     errorBuilder: (_, __, ___) => _placeholder(context),
                   ),
           ),
@@ -61,17 +64,16 @@ class MediaPoster extends StatelessWidget {
               ),
             ),
           if (rank != null)
-            Positioned(
-              left: 7,
-              bottom: 7,
-              child: _RankBadge(rank: rank!),
-            ),
+            Positioned(left: 7, bottom: 7, child: _RankBadge(rank: rank!)),
         ],
       ),
     );
 
     if (width != null) {
       poster = SizedBox(width: width, child: poster);
+    }
+    if (kTvMode) {
+      poster = FocusRing(onTap: onTap, child: poster);
     }
 
     return GestureDetector(
