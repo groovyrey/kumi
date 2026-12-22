@@ -77,6 +77,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? _activeSubtitleUrl;
   List<QualityOption> _qualities = const [];
   final List<String> _diagnostics = [];
+  String _webViewUa = '';
   String _currentQuality = '';
   Map<String, String> _sourceHeaders = const {};
 
@@ -572,8 +573,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
 
     final controller = WebViewController.fromPlatformCreationParams(params);
-    // TV WebViews report themselves as a TV; the embed sites are tuned for a
-    // normal Android Chrome, so present one.
+    // Record the real engine first (shown on TV diagnostics), then present a
+    // normal Android Chrome: TV WebViews identify themselves as a TV and the
+    // embed sites are tuned for Chrome.
+    unawaited(
+      controller.getUserAgent().then((ua) {
+        if (mounted && ua != null) setState(() => _webViewUa = ua);
+      }).catchError((_) {}),
+    );
     unawaited(controller.setUserAgent(AppConfig.webUserAgent));
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -1534,7 +1541,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  _diagnostics.take(3).join('\n'),
+                                  [
+                                    if (_webViewUa.isNotEmpty)
+                                      'webview: ${_webViewUa.replaceAll(RegExp(r'.*AppleWebKit'), '...').split(' ').take(8).join(' ')}',
+                                    ..._diagnostics.take(2),
+                                  ].join('\n'),
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
